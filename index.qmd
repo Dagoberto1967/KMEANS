@@ -1,6 +1,6 @@
 ---
 title: "Algoritmo K-Means: lógica, implementación y evaluación de grupos"
-subtitle: "Fundamentos matemáticos, aplicación en R y análisis de conglomerados en la administración pública"
+subtitle: "Fundamentos, aplicación en R y análisis de conglomerados en la administración pública"
 author: 
   - name: Dagoberto Salgado Horta
     affiliation: "Escuela Superior de Administración Pública"
@@ -42,7 +42,7 @@ knitr:
 
 ```{=html}
 <div style="position:absolute; top:10px; right:10px;">
-<img src="Logo_ut.png" width="150">
+<img src="Logo_Esap.png" width="180">
 </div>
 ```
 
