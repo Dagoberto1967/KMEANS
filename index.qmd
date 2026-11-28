@@ -1,0 +1,856 @@
+---
+title: "Algoritmo K-Means: lógica, implementación y evaluación de grupos"
+subtitle: "Fundamentos, aplicación en R y análisis de conglomerados en la administración pública"
+author: 
+  - name: Dagoberto Salgado Horta
+    affiliation: "Escuela Superior de Administración Pública"
+    affiliation-url: "https://www.esap.edu.co/"
+date: today
+lang: es
+title-block-banner: "#98b6ed"
+
+format:
+  html:
+    page-layout: full
+    fontsize: 14pt
+    toc: true
+    toc-depth: 3
+    toc-location: right
+    number-sections: true
+    code-fold: true
+    code-summary: "Ver código"
+    theme: dark
+    highlight-style: monokai
+    html-math-method: katex
+    smooth-scroll: true
+    link-external-newwindow: true
+    code-overflow: scroll
+    favicon: favicon.ico
+    css: estilos.css
+    
+editor: visual
+
+knitr:
+  opts_chunk:
+    message: false
+    warning: false
+    fig.align: center
+    fig.width: 6
+    fig.height: 6
+    out.width: "70%"
+---
+
+```{=html}
+<div style="position:absolute; top:10px; right:10px;">
+<img src="Logo_Esap.png" width="180">
+</div>
+```
+
+```{=html}
+<style>
+body{
+  background-color:#f7f6ed;
+  font-size:130%;
+  text-align:justify;
+}
+</style>
+```
+
+# .Cargar paquetes
+
+```{r}
+ipak <- function(pkg){
+
+  options(repos = c(CRAN="https://cloud.r-project.org"))
+
+  new.pkg <- pkg[!(pkg %in% rownames(installed.packages()))]
+
+  if(length(new.pkg)) install.packages(new.pkg, dependencies = TRUE)
+
+  invisible(lapply(pkg, function(p)
+    suppressPackageStartupMessages(library(p, character.only = TRUE))
+  ))
+}
+
+packages <- c("tidyverse","kableExtra","psych","readxl")
+
+ipak(packages)
+```
+
+# .Presentación
+
+El algoritmo K-Means es una de las técnicas más utilizadas en el análisis de conglomerados. Su propósito es dividir un conjunto de observaciones en un número definido de grupos, de tal forma que las unidades de un mismo grupo sean similares entre sí y diferentes de las unidades pertenecientes a otros grupos.
+
+En la administración pública puede utilizarse para identificar perfiles de municipios, instituciones educativas, centros de salud, dependencias o zonas de atención ciudadana. Por ejemplo, una gobernación puede agrupar municipios según sus indicadores de pobreza, cobertura educativa, acceso a servicios públicos e inversión social, con el propósito de reconocer perfiles territoriales y apoyar la planeación.
+
+Este módulo desarrolla la lógica matemática del algoritmo, su implementación en R y los procedimientos para evaluar la calidad e interpretación de los grupos obtenidos.
+
+## .Resultados de aprendizaje
+
+Al finalizar el módulo, el estudiante estará en capacidad de:
+
+- Explicar la lógica de funcionamiento de K-Means.
+- Comprender el concepto de centroide y distancia euclidiana.
+- Interpretar la función objetivo de K-Means.
+- Preparar y estandarizar datos para el agrupamiento.
+- Implementar K-Means en R mediante `kmeans()`.
+- Seleccionar el número de conglomerados utilizando criterios gráficos y estadísticos.
+- Evaluar los grupos mediante WSS, silueta y tamaño de los conglomerados.
+- Interpretar los perfiles identificados en problemas de administración pública.
+
+# .Fundamentos del algoritmo K-Means
+
+## .¿Qué es K-Means?
+
+K-Means es un algoritmo de aprendizaje no supervisado que organiza las observaciones en $K$ conglomerados. Cada conglomerado se representa mediante un centroide, que corresponde al vector de medias de las variables de las observaciones asignadas a ese grupo.
+
+El algoritmo busca que las observaciones de cada conglomerado estén lo más cerca posible de su centroide. Al mismo tiempo, procura que los grupos sean compactos con respecto a la distancia utilizada.
+
+La letra $K$ representa el número de conglomerados que se desea obtener. Este valor debe establecerse antes de ejecutar el algoritmo.
+
+## .Ejemplo en administración pública
+
+Una alcaldía desea clasificar sus puntos de atención ciudadana según las siguientes características:
+
+- Número de usuarios atendidos mensualmente.
+- Tiempo promedio de espera.
+- Número de funcionarios.
+- Porcentaje de trámites digitales.
+- Costo mensual de operación.
+
+El objetivo es identificar grupos de puntos de atención con perfiles semejantes. Por ejemplo, podrían encontrarse puntos con alta demanda, puntos con baja demanda y atención rápida, o puntos con una proporción elevada de trámites digitales.
+
+Estas agrupaciones pueden apoyar decisiones sobre distribución de personal, modernización tecnológica y organización del servicio. Sin embargo, la pertenencia a un grupo no debe utilizarse por sí sola para calificar la calidad de una oficina.
+
+## .¿Qué significa agrupar?
+
+Supongamos que se tienen las siguientes observaciones en dos variables estandarizadas:
+
+| Municipio | Pobreza (Z) | Cobertura de acueducto (Z) |
+|-----------|------------:|---------------------------:|
+| A         |         1.2 |                       -1.1 |
+| B         |         1.0 |                       -0.9 |
+| C         |        -0.8 |                        0.9 |
+| D         |        -1.0 |                        1.1 |
+
+Visualmente, A y B tienen características cercanas, al igual que C y D. K-Means busca reconocer esta estructura y asignar las observaciones a grupos.
+
+```{r}
+ejemplo <- data.frame(
+  municipio = c("A", "B", "C", "D"),
+  pobreza_z = c(1.2, 1.0, -0.8, -1.0),
+  acueducto_z = c(-1.1, -0.9, 0.9, 1.1)
+)
+
+ggplot(ejemplo, aes(pobreza_z, acueducto_z, label = municipio)) +
+  geom_point(size = 4) +
+  geom_text(nudge_y = 0.12) +
+  labs(
+    title = "Ejemplo ilustrativo de observaciones similares",
+    x = "Pobreza estandarizada (Z)",
+    y = "Cobertura de acueducto estandarizada (Z)"
+  ) +
+  theme_minimal()
+```
+
+# .Lógica matemática de K-Means
+
+## .Distancia euclidiana
+
+K-Means utiliza habitualmente la distancia euclidiana para medir la separación entre una observación y un centroide.
+
+Para dos observaciones $i$ y $j$, con $p$ variables:
+
+$$
+d(i,j)=\sqrt{\sum_{r=1}^{p}(x_{ir}-x_{jr})^2}
+$$
+
+En el caso de dos variables:
+
+$$
+d(i,j)=\sqrt{(x_{i1}-x_{j1})^2+(x_{i2}-x_{j2})^2}
+$$
+
+Una distancia pequeña indica que las observaciones tienen valores cercanos en las variables analizadas.
+
+## .Centroide de un conglomerado
+
+El centroide de un grupo es el promedio de cada variable entre las observaciones que pertenecen a ese grupo.
+
+Para el conglomerado $k$, el centroide de la variable $j$ se calcula como:
+
+$$
+\mu_{kj}=\frac{1}{n_k}\sum_{i\in C_k}x_{ij}
+$$
+
+Donde:
+
+- $\mu_{kj}$: coordenada del centroide del grupo $k$ en la variable $j$.
+- $C_k$: conjunto de observaciones del grupo $k$.
+- $n_k$: número de observaciones del grupo $k$.
+- $x_{ij}$: valor de la observación $i$ en la variable $j$.
+
+## .Función objetivo
+
+K-Means busca minimizar la suma de cuadrados dentro de los conglomerados, denominada WSS (*Within-Cluster Sum of Squares*):
+
+$$
+WSS=\sum_{k=1}^{K}\sum_{i\in C_k}
+\|x_i-\mu_k\|^2
+$$
+
+Esta expresión representa la suma de las distancias euclidianas al cuadrado entre cada observación y el centroide de su grupo.
+
+Una solución con menor WSS presenta grupos más compactos según este criterio. Sin embargo, el WSS disminuye al aumentar $K$, por lo que no basta con escoger el mayor número posible de grupos.
+
+## .Etapas del algoritmo
+
+El procedimiento básico de K-Means es el siguiente:
+
+1.  **Definir** $K$: establecer el número de conglomerados.
+2.  **Inicializar centroides:** seleccionar $K$ centros iniciales, generalmente de forma aleatoria.
+3.  **Asignar observaciones:** calcular la distancia de cada observación a los centroides y asignarla al centro más cercano.
+4.  **Actualizar centroides:** calcular las medias de las observaciones asignadas a cada grupo.
+5.  **Repetir:** volver a asignar observaciones y actualizar centroides.
+6.  **Converger:** detener el proceso cuando las asignaciones dejan de cambiar o se alcanza el límite de iteraciones.
+
+## .Ejemplo numérico sencillo
+
+Considere tres puntos de atención representados por dos variables estandarizadas:
+
+| Punto | Usuarios (Z) | Espera (Z) |
+|-------|-------------:|-----------:|
+| A     |         -1.0 |       -0.8 |
+| B     |         -0.8 |       -1.0 |
+| C     |          1.0 |        0.9 |
+
+Si se utiliza $K=2$, es razonable que A y B queden juntos y C forme otro grupo. El centroide del grupo formado por A y B sería:
+
+$$
+\mu_1=
+\left(
+\frac{-1.0+(-0.8)}{2},
+\frac{-0.8+(-1.0)}{2}
+\right)
+=(-0.9,-0.9)
+$$
+
+La distancia de A al centroide es:
+
+$$
+d(A,\mu_1)=
+\sqrt{(-1.0+0.9)^2+(-0.8+0.9)^2}
+$$
+
+$$
+d(A,\mu_1)=\sqrt{0.01+0.01}\approx 0.1414
+$$
+
+Este cálculo ilustra cómo el algoritmo representa un grupo mediante su centro y evalúa la proximidad de las observaciones a dicho centro.
+
+# .Supuestos, características y limitaciones
+
+K-Means no requiere normalidad multivariada ni una variable respuesta. Sin embargo, su funcionamiento se basa en decisiones y características que deben tenerse en cuenta:
+
+- Las variables deben ser numéricas para su aplicación estándar.
+- La distancia euclidiana hace que la escala de las variables sea importante.
+- Se debe definir previamente el número de grupos.
+- El algoritmo puede ser sensible a valores atípicos.
+- La solución puede depender de la selección inicial de centroides.
+- Tiende a funcionar mejor cuando los grupos son relativamente compactos y separados.
+- Puede no identificar adecuadamente grupos alargados, anidados o con densidades muy diferentes.
+
+No se debe confundir la minimización del WSS con la demostración de que los grupos representan categorías reales o naturales.
+
+# .Preparación de datos para K-Means en R
+
+**Instalación y carga de paquetes**
+
+```{r}
+# Ejecutar una sola vez si los paquetes no están instalados
+# install.packages(c("tidyverse", "factoextra", "cluster"))
+
+library(tidyverse)
+library(factoextra)
+library(cluster)
+```
+
+## .Selección de variables
+
+Se deben seleccionar variables relevantes para el problema de estudio. Los identificadores, como el código o nombre de un municipio, no deben incluirse en el cálculo de distancias.
+
+## .Revisión de valores faltantes
+
+```{r}
+# Ejemplo de revisión
+# colSums(is.na(base_datos))
+```
+
+K-Means no admite valores faltantes. Antes de aplicarlo se deben estudiar los registros incompletos y decidir cómo tratarlos. La imputación debe justificarse y no debe ocultar problemas de calidad de la información.
+
+## .Estandarización
+
+Cuando las variables tienen unidades o escalas distintas, es habitual utilizar `scale()`:
+
+```{r}
+# Ejemplo general
+# variables <- base_datos %>%
+#   select(variable1, variable2, variable3)
+#
+# datos_estandarizados <- scale(variables)
+```
+
+La estandarización transforma cada variable para que tenga media aproximadamente cero y desviación estándar aproximadamente uno.
+
+# .Ejemplo completo en R
+
+**agrupamiento de municipios**
+
+## .Planteamiento del problema
+
+Una gobernación desea identificar perfiles de municipios para orientar la planeación territorial. Se dispone de cinco indicadores:
+
+1.  Pobreza multidimensional (%).
+2.  Cobertura educativa (%).
+3.  Cobertura de acueducto (%).
+4.  Desempleo (%).
+5.  Inversión social por habitante (miles de pesos).
+
+Se utilizará K-Means para identificar grupos de municipios con características semejantes.
+
+> Los datos del ejercicio son simulados y tienen fines exclusivamente pedagógicos. No corresponden a estadísticas oficiales.
+
+## .Generación de datos
+
+Se simularán 90 municipios con tres perfiles ilustrativos. La variable utilizada internamente para generar los perfiles no se incorporará a las variables del análisis.
+
+```{r}
+set.seed(2026)
+
+n <- 90
+perfil_simulado <- rep(1:3, each = 30)
+
+datos <- tibble(
+  municipio = paste("Municipio", sprintf("%02d", 1:n)),
+  pobreza = case_when(
+    perfil_simulado == 1 ~ rnorm(n, 42, 5),
+    perfil_simulado == 2 ~ rnorm(n, 25, 4),
+    perfil_simulado == 3 ~ rnorm(n, 12, 3)
+  ),
+  cobertura_educativa = case_when(
+    perfil_simulado == 1 ~ rnorm(n, 65, 5),
+    perfil_simulado == 2 ~ rnorm(n, 79, 5),
+    perfil_simulado == 3 ~ rnorm(n, 92, 3)
+  ),
+  cobertura_acueducto = case_when(
+    perfil_simulado == 1 ~ rnorm(n, 48, 7),
+    perfil_simulado == 2 ~ rnorm(n, 72, 6),
+    perfil_simulado == 3 ~ rnorm(n, 94, 3)
+  ),
+  desempleo = case_when(
+    perfil_simulado == 1 ~ rnorm(n, 16, 2),
+    perfil_simulado == 2 ~ rnorm(n, 11, 2),
+    perfil_simulado == 3 ~ rnorm(n, 7, 1.5)
+  ),
+  inversion_social = case_when(
+    perfil_simulado == 1 ~ rnorm(n, 450, 50),
+    perfil_simulado == 2 ~ rnorm(n, 700, 65),
+    perfil_simulado == 3 ~ rnorm(n, 1000, 85)
+  )
+) %>%
+  mutate(
+    across(
+      c(pobreza, cobertura_educativa, cobertura_acueducto, desempleo),
+      ~ pmin(pmax(.x, 0), 100)
+    ),
+    inversion_social = pmax(inversion_social, 50)
+  )
+
+head(datos)
+```
+
+## .Exploración de la información
+
+```{r}
+glimpse(datos)
+summary(datos)
+
+# Valores faltantes por variable
+colSums(is.na(datos))
+```
+
+Visualizamos la relación entre pobreza y cobertura de acueducto:
+
+```{r}
+ggplot(datos, aes(x = pobreza, y = cobertura_acueducto)) +
+  geom_point(alpha = 0.75, size = 2) +
+  labs(
+    title = "Pobreza y cobertura de acueducto en municipios",
+    x = "Pobreza multidimensional (%)",
+    y = "Cobertura de acueducto (%)"
+  ) +
+  theme_minimal()
+```
+
+## .Selección y estandarización de variables
+
+Se excluye `municipio` porque es un identificador. Las cinco variables cuantitativas se utilizarán para construir los conglomerados.
+
+```{r}
+variables <- datos %>%
+  select(
+    pobreza,
+    cobertura_educativa,
+    cobertura_acueducto,
+    desempleo,
+    inversion_social
+  )
+
+datos_z <- scale(variables)
+
+# Comprobar medias y desviaciones estándar
+round(colMeans(datos_z), 3)
+round(apply(datos_z, 2, sd), 3)
+```
+
+## .Aplicación de K-Means
+
+Se establece $K=3$ para este primer ejercicio. Posteriormente se evaluará si esta cantidad de grupos resulta razonable.
+
+```{r}
+set.seed(123)
+
+modelo_kmeans <- kmeans(
+  x = datos_z,
+  centers = 3,
+  nstart = 50,
+  iter.max = 100
+)
+
+modelo_kmeans
+```
+
+Interpretación de los argumentos:
+
+- `x`: matriz de variables numéricas.
+- `centers`: número de conglomerados.
+- `nstart`: cantidad de inicializaciones aleatorias.
+- `iter.max`: máximo de iteraciones por inicialización.
+
+Resultados principales:
+
+```{r}
+# Tamaño de cada conglomerado
+modelo_kmeans$size
+
+# Coordenadas de los centroides en escala estandarizada
+modelo_kmeans$centers
+
+# Suma de cuadrados dentro de los grupos
+modelo_kmeans$withinss
+
+# Suma total de cuadrados dentro de los grupos
+modelo_kmeans$tot.withinss
+
+# Suma de cuadrados entre grupos
+modelo_kmeans$betweenss
+```
+
+## .Asignar los grupos a los municipios
+
+```{r}
+datos_resultado <- datos %>%
+  mutate(
+    conglomerado = factor(modelo_kmeans$cluster)
+  )
+
+head(datos_resultado)
+```
+
+## .Visualizar los grupos
+
+```{r}
+fviz_cluster(
+  modelo_kmeans,
+  data = datos_z,
+  geom = "point",
+  ellipse.type = "norm",
+  ggtheme = theme_minimal()
+) +
+  labs(
+    title = "Agrupamiento de municipios mediante K-Means",
+    subtitle = "Representación de los grupos en dos dimensiones"
+  )
+```
+
+La figura representa los datos en una proyección de dos dimensiones. Aunque es útil para explorar la separación, el algoritmo se ajustó utilizando todas las variables seleccionadas.
+
+# .Selección del número de conglomerados
+
+El número de grupos no debe elegirse arbitrariamente. Se recomienda combinar criterios estadísticos con el conocimiento del problema.
+
+## .Método del codo
+
+Se calcula el WSS para distintos valores de $K$.
+
+```{r}
+set.seed(123)
+
+fviz_nbclust(
+  datos_z,
+  kmeans,
+  method = "wss",
+  k.max = 10,
+  nstart = 30
+) +
+  labs(
+    title = "Método del codo para seleccionar K",
+    x = "Número de conglomerados",
+    y = "WSS"
+  ) +
+  theme_minimal()
+```
+
+**Interpretación:** al aumentar $K$, el WSS disminuye porque cada grupo contiene menos observaciones. Se busca un punto de inflexión donde agregar otro grupo produzca una mejora relativamente pequeña.
+
+## .Método de la silueta
+
+```{r}
+set.seed(123)
+
+fviz_nbclust(
+  datos_z,
+  kmeans,
+  method = "silhouette",
+  k.max = 10,
+  nstart = 30
+) +
+  labs(
+    title = "Selección de K mediante el coeficiente de silueta",
+    x = "Número de conglomerados",
+    y = "Silueta promedio"
+  ) +
+  theme_minimal()
+```
+
+La silueta promedio permite evaluar qué tan bien separadas se encuentran las observaciones de sus grupos. Un valor mayor suele indicar grupos más definidos, aunque no sustituye la interpretación sustantiva.
+
+## .Comparación de soluciones
+
+```{r}
+evaluar_k <- function(k, x) {
+  set.seed(123)
+  ajuste <- kmeans(x, centers = k, nstart = 30)
+
+  distancias <- dist(x)
+  sil <- silhouette(ajuste$cluster, distancias)
+
+  tibble(
+    K = k,
+    WSS = ajuste$tot.withinss,
+    Silueta_promedio = mean(sil[, "sil_width"]),
+    Tamano_minimo = min(ajuste$size),
+    Tamano_maximo = max(ajuste$size)
+  )
+}
+
+comparacion_k <- map_dfr(2:8, evaluar_k, x = datos_z)
+
+comparacion_k
+```
+
+Esta tabla facilita contrastar compactación, separación y tamaños de los grupos. No se debe seleccionar $K$ exclusivamente por una métrica si la solución resultante carece de utilidad para el problema público.
+
+# .Evaluación e interpretación de los grupos
+
+## .Coeficiente de silueta
+
+```{r}
+distancias <- dist(datos_z)
+
+sil_kmeans <- silhouette(
+  modelo_kmeans$cluster,
+  distancias
+)
+
+fviz_silhouette(sil_kmeans)
+```
+
+```{r}
+mean(sil_kmeans[, "sil_width"])
+```
+
+Interpretación orientativa:
+
+- Valores cercanos a 1: observaciones bien asignadas.
+- Valores cercanos a 0: observaciones ubicadas entre grupos.
+- Valores negativos: observaciones que podrían estar más cerca de otro conglomerado.
+
+También conviene examinar la silueta por conglomerado, porque el promedio general puede ocultar grupos con asignaciones deficientes.
+
+## .Perfil de los conglomerados
+
+Para interpretar los grupos se calculan promedios en las unidades originales.
+
+```{r}
+perfil_grupos <- datos_resultado %>%
+  group_by(conglomerado) %>%
+  summarise(
+    municipios = n(),
+    pobreza_media = mean(pobreza),
+    cobertura_educativa_media = mean(cobertura_educativa),
+    cobertura_acueducto_media = mean(cobertura_acueducto),
+    desempleo_medio = mean(desempleo),
+    inversion_social_media = mean(inversion_social),
+    .groups = "drop"
+  )
+
+perfil_grupos
+```
+
+Los centroides en escala original se pueden calcular de la siguiente manera:
+
+```{r}
+centroides_originales <- datos_resultado %>%
+  group_by(conglomerado) %>%
+  summarise(
+    across(
+      c(pobreza, cobertura_educativa, cobertura_acueducto,
+        desempleo, inversion_social),
+      mean
+    ),
+    .groups = "drop"
+  )
+
+centroides_originales
+```
+
+## .Visualización de perfiles
+
+```{r}
+perfiles_largos <- datos_resultado %>%
+  select(
+    conglomerado,
+    pobreza,
+    cobertura_educativa,
+    cobertura_acueducto,
+    desempleo,
+    inversion_social
+  ) %>%
+  pivot_longer(
+    cols = -conglomerado,
+    names_to = "indicador",
+    values_to = "valor"
+  ) %>%
+  group_by(conglomerado, indicador) %>%
+  summarise(
+    promedio = mean(valor),
+    .groups = "drop"
+  )
+
+ggplot(
+  perfiles_largos,
+  aes(
+    x = indicador,
+    y = promedio,
+    group = conglomerado,
+    color = conglomerado
+  )
+) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  labs(
+    title = "Perfil promedio de los conglomerados",
+    x = "Indicador",
+    y = "Promedio",
+    color = "Conglomerado"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 25, hjust = 1))
+```
+
+Debido a que los indicadores tienen unidades distintas, se debe comparar cada indicador entre grupos y no interpretar directamente las magnitudes de variables diferentes.
+
+## .Distribución de municipios por grupo
+
+```{r}
+datos_resultado %>%
+  count(conglomerado) %>%
+  mutate(
+    porcentaje = 100 * n / sum(n)
+  )
+```
+
+Una solución puede tener grupos de tamaños distintos. Los grupos pequeños no son necesariamente incorrectos, pero deben revisarse para establecer si representan perfiles específicos o si son consecuencia de valores atípicos.
+
+# .Sensibilidad a la inicialización y reproducibilidad
+
+K-Means puede producir resultados diferentes según los centroides iniciales. Por ello, se recomienda utilizar varias inicializaciones mediante `nstart`.
+
+```{r}
+resultados_semillas <- map_dfr(
+  c(10, 20, 30, 40, 50),
+  function(semilla) {
+    set.seed(semilla)
+
+    ajuste <- kmeans(
+      datos_z,
+      centers = 3,
+      nstart = 1,
+      iter.max = 100
+    )
+
+    tibble(
+      semilla = semilla,
+      WSS = ajuste$tot.withinss
+    )
+  }
+)
+
+resultados_semillas
+```
+
+El argumento `nstart = 50` realiza múltiples inicializaciones y conserva la solución con menor WSS entre ellas. Registrar la semilla facilita reproducir el análisis.
+
+# .Buenas prácticas y limitaciones en la gestión pública
+
+Antes de utilizar los resultados para orientar decisiones, se recomienda:
+
+1.  Verificar la calidad y actualidad de los indicadores.
+2.  Justificar la selección de variables según el problema público.
+3.  Revisar la influencia de valores atípicos.
+4.  Estandarizar las variables cuando las escalas sean diferentes.
+5.  Comparar diferentes valores de $K$.
+6.  Examinar tamaños, centroides y siluetas de cada grupo.
+7.  Comprobar la estabilidad ante cambios de muestra y de inicialización.
+8.  Contrastar los resultados con conocimiento territorial e institucional.
+9.  Documentar el procedimiento para facilitar su auditoría.
+10. Evitar que la pertenencia a un conglomerado sea el único criterio para asignar beneficios, recursos o sanciones.
+
+Los conglomerados describen similitudes respecto de las variables utilizadas. No demuestran que una variable cause otra ni que todos los integrantes de un grupo tengan las mismas necesidades.
+
+# .Actividades para el estudiante
+
+## .Actividad 1.
+
+**Comprensión conceptual**
+
+Responda:
+
+1.  ¿Qué es K-Means y cuál es su propósito?
+2.  ¿Qué representa el parámetro $K$?
+3.  ¿Qué es un centroide?
+4.  ¿Cómo se calcula la distancia euclidiana?
+5.  ¿Qué representa la función objetivo WSS?
+6.  ¿Por qué se actualizan los centroides durante el algoritmo?
+7.  ¿Por qué se recomienda utilizar `nstart` con un valor mayor que uno?
+8.  ¿Qué limitaciones presenta K-Means?
+9.  ¿Por qué es importante evaluar los grupos después de obtenerlos?
+
+## .Actividad 2.
+
+**Agrupamiento de municipios**
+
+Utilizando la base `datos` del ejemplo:
+
+1.  Seleccione cuatro o cinco indicadores.
+2.  Estandarice las variables.
+3.  Ejecute K-Means con $K=2$, $K=3$, $K=4$ y $K=5$.
+4.  Compare el WSS de cada solución.
+5.  Calcule la silueta promedio.
+6.  Compare los tamaños de los grupos.
+7.  Construya una tabla de centroides en unidades originales.
+8.  Seleccione una solución y justifique la decisión.
+9.  Describa el perfil de cada conglomerado.
+10. Formule una recomendación de planeación territorial.
+
+## .Actividad 3.
+
+**Agrupamiento de instituciones educativas**
+
+Una secretaría de educación desea identificar perfiles de instituciones educativas. Genere una base simulada de al menos 120 instituciones con las variables:
+
+| Variable    | Descripción                                       |
+|-------------|---------------------------------------------------|
+| `matricula` | Número de estudiantes matriculados                |
+| `docentes`  | Número de docentes                                |
+| `desercion` | Tasa de deserción (%)                             |
+| `internet`  | Cobertura de internet (%)                         |
+| `saber`     | Puntaje promedio en pruebas estandarizadas        |
+| `inversion` | Inversión anual por estudiante, en miles de pesos |
+
+Desarrolle:
+
+1.  Genere los datos con `set.seed()`.
+2.  Explore las variables y revise datos faltantes.
+3.  Identifique posibles valores atípicos.
+4.  Estandarice los indicadores.
+5.  Determine un número razonable de conglomerados.
+6.  Ajuste el modelo K-Means.
+7.  Evalúe los grupos mediante WSS y silueta.
+8.  Interprete los centroides en las unidades originales.
+9.  Proponga estrategias diferenciadas de apoyo educativo.
+10. Explique las limitaciones de la clasificación.
+
+## .Actividad 4.
+
+**Análisis de sensibilidad**
+
+A partir de una base de datos de su elección:
+
+1.  Ejecute K-Means con varias semillas.
+2.  Compare las soluciones obtenidas.
+3.  Modifique el número de inicializaciones.
+4.  Compare el WSS y los tamaños de los grupos.
+5.  Analice si los perfiles se mantienen.
+6.  Explique por qué la estabilidad es importante en una aplicación pública.
+
+## .Actividad 5.
+
+**Reflexión aplicada**
+
+Una gobernación identifica tres grupos de municipios mediante K-Means. El grupo 1 presenta mayor pobreza promedio, el grupo 2 niveles intermedios y el grupo 3 mejores indicadores de cobertura.
+
+Responda:
+
+1.  ¿Puede concluirse que todos los municipios del grupo 1 tienen las mismas necesidades?
+2.  ¿Sería adecuado asignar recursos exclusivamente según el grupo?
+3.  ¿Qué información adicional debería considerar la gobernación?
+4.  ¿Cómo se puede evitar que los grupos reproduzcan desigualdades en la asignación de recursos?
+5.  ¿Qué información debería publicarse para garantizar transparencia?
+
+# .Reto de aplicación
+
+Seleccione una problemática de gestión pública en la que sea útil identificar grupos de unidades similares. Puede trabajar con municipios, instituciones educativas, centros de salud, dependencias o puntos de atención ciudadana.
+
+El informe deberá incluir:
+
+1.  Planteamiento del problema.
+2.  Objetivo del agrupamiento.
+3.  Descripción de la unidad de análisis.
+4.  Justificación de las variables seleccionadas.
+5.  Preparación y estandarización de los datos.
+6.  Explicación de la lógica de K-Means.
+7.  Evaluación de diferentes valores de $K$.
+8.  Selección y justificación del modelo.
+9.  Interpretación de centroides y perfiles.
+10. Evaluación de la calidad y estabilidad de los grupos.
+11. Recomendaciones para la administración pública.
+12. Limitaciones y consideraciones éticas.
+
+# .Conclusiones
+
+K-Means es una técnica de aprendizaje no supervisado que permite construir conglomerados a partir de la similitud entre observaciones. Su lógica se basa en asignar cada unidad al centroide más cercano y actualizar los centroides hasta minimizar la variabilidad interna de los grupos.
+
+Su implementación en R mediante `kmeans()` es sencilla, pero la calidad de los resultados depende de la selección de variables, la escala de medición, el número de grupos, los valores atípicos y la inicialización. El método del codo, el coeficiente de silueta, los tamaños y la interpretación de los centroides ofrecen criterios complementarios para evaluar una solución.
+
+En la administración pública, K-Means puede apoyar la identificación de perfiles territoriales e institucionales y contribuir a una planeación más informada. No obstante, los resultados deben interpretarse con prudencia, validarse con información contextual y utilizarse de manera transparente y equitativa.
+
+# .Referencias y recursos
+
+- MacQueen, J. (1967). Some methods for classification and analysis of multivariate observations. *Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability*, 1, 281–297.
+- Hartigan, J. A., & Wong, M. A. (1979). Algorithm AS 136: A K-means clustering algorithm. *Journal of the Royal Statistical Society: Series C (Applied Statistics), 28*(1), 100–108.
+- Kaufman, L., & Rousseeuw, P. J. (1990). *Finding Groups in Data: An Introduction to Cluster Analysis*. Wiley.
+- Documentación de `stats::kmeans()`: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/kmeans.html
+- Documentación de `factoextra`: https://cran.r-project.org/package=factoextra
+- Documentación de `cluster`: https://cran.r-project.org/package=cluster

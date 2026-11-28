@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es" xml:lang="es"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.4.553">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Dagoberto Salgado Horta">
+
+<title>Algoritmo K-Means: lógica, implementación y evaluación de grupos</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="index_files/libs/clipboard/clipboard.min.js"></script>
+<script src="index_files/libs/quarto-html/quarto.js"></script>
+<script src="index_files/libs/quarto-html/popper.min.js"></script>
+<script src="index_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="index_files/libs/quarto-html/anchor.min.js"></script>
+<link href="index_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="index_files/libs/quarto-html/quarto-syntax-highlighting.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="index_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="index_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="index_files/libs/bootstrap/bootstrap.min.css" rel="stylesheet" id="quarto-bootstrap" data-mode="light">
+<style>html{ scroll-behavior: smooth; }</style>
+<style>
+
+      .quarto-title-block .quarto-title-banner {
+        background: #98b6ed;
+      }
+</style>
+
+  <script>window.backupDefine = window.define; window.define = undefined;</script><script src="https://cdn.jsdelivr.net/npm/katex@0.15.1/dist/katex.min.js"></script>
+  <script>document.addEventListener("DOMContentLoaded", function () {
+ var mathElements = document.getElementsByClassName("math");
+ var macros = [];
+ for (var i = 0; i < mathElements.length; i++) {
+  var texText = mathElements[i].firstChild;
+  if (mathElements[i].tagName == "SPAN") {
+   katex.render(texText.data, mathElements[i], {
+    displayMode: mathElements[i].classList.contains('display'),
+    throwOnError: false,
+    macros: macros,
+    fleqn: false
+   });
+}}});
+  </script>
+  <script>window.define = window.backupDefine; window.backupDefine = undefined;</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.1/dist/katex.min.css">
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="estilos.css">
+</head>
+
+<body>
+
+<header id="title-block-header" class="quarto-title-block default page-columns page-full">
+  <div class="quarto-title-banner page-columns page-full">
+    <div class="quarto-title column-page-left">
+      <h1 class="title">Algoritmo K-Means: lógica, implementación y evaluación de grupos</h1>
+            <p class="subtitle lead">Fundamentos, aplicación en R y análisis de conglomerados en la administración pública</p>
+                      </div>
+  </div>
+    
+  <div class="quarto-title-meta-author column-page-left">
+    <div class="quarto-title-meta-heading">Autor/a</div>
+    <div class="quarto-title-meta-heading">Afiliación</div>
+    
+      <div class="quarto-title-meta-contents">
+      <p class="author">Dagoberto Salgado Horta </p>
+    </div>
+    <div class="quarto-title-meta-contents">
+          <p class="affiliation">
+              <a href="https://www.esap.edu.co/">
+              Escuela Superior de Administración Pública
+              </a>
+            </p>
+        </div>
+    </div>
+
+  <div class="quarto-title-meta column-page-left">
+
+        
+      <div>
+      <div class="quarto-title-meta-heading">Fecha de publicación</div>
+      <div class="quarto-title-meta-contents">
+        <p class="date">28 de noviembre de 2026</p>
+      </div>
+    </div>
+    
+      
+    </div>
+    
+  
+  </header><div id="quarto-content" class="page-columns page-rows-contents page-layout-full">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+  <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Tabla de contenidos</h2>
+   
+  <ul>
+  <li><a href="#cargar-paquetes" id="toc-cargar-paquetes" class="nav-link active" data-scroll-target="#cargar-paquetes"><span class="header-section-number">1</span> .Cargar paquetes</a></li>
+  <li><a href="#presentación" id="toc-presentación" class="nav-link" data-scroll-target="#presentación"><span class="header-section-number">2</span> .Presentación</a>
+  <ul class="collapse">
+  <li><a href="#resultados-de-aprendizaje" id="toc-resultados-de-aprendizaje" class="nav-link" data-scroll-target="#resultados-de-aprendizaje"><span class="header-section-number">2.1</span> .Resultados de aprendizaje</a></li>
+  </ul></li>
+  <li><a href="#fundamentos-del-algoritmo-k-means" id="toc-fundamentos-del-algoritmo-k-means" class="nav-link" data-scroll-target="#fundamentos-del-algoritmo-k-means"><span class="header-section-number">3</span> .Fundamentos del algoritmo K-Means</a>
+  <ul class="collapse">
+  <li><a href="#qué-es-k-means" id="toc-qué-es-k-means" class="nav-link" data-scroll-target="#qué-es-k-means"><span class="header-section-number">3.1</span> .¿Qué es K-Means?</a></li>
+  <li><a href="#ejemplo-en-administración-pública" id="toc-ejemplo-en-administración-pública" class="nav-link" data-scroll-target="#ejemplo-en-administración-pública"><span class="header-section-number">3.2</span> .Ejemplo en administración pública</a></li>
+  <li><a href="#qué-significa-agrupar" id="toc-qué-significa-agrupar" class="nav-link" data-scroll-target="#qué-significa-agrupar"><span class="header-section-number">3.3</span> .¿Qué significa agrupar?</a></li>
+  </ul></li>
+  <li><a href="#lógica-matemática-de-k-means" id="toc-lógica-matemática-de-k-means" class="nav-link" data-scroll-target="#lógica-matemática-de-k-means"><span class="header-section-number">4</span> .Lógica matemática de K-Means</a>
+  <ul class="collapse">
+  <li><a href="#distancia-euclidiana" id="toc-distancia-euclidiana" class="nav-link" data-scroll-target="#distancia-euclidiana"><span class="header-section-number">4.1</span> .Distancia euclidiana</a></li>
+  <li><a href="#centroide-de-un-conglomerado" id="toc-centroide-de-un-conglomerado" class="nav-link" data-scroll-target="#centroide-de-un-conglomerado"><span class="header-section-number">4.2</span> .Centroide de un conglomerado</a></li>
+  <li><a href="#función-objetivo" id="toc-función-objetivo" class="nav-link" data-scroll-target="#función-objetivo"><span class="header-section-number">4.3</span> .Función objetivo</a></li>
+  <li><a href="#etapas-del-algoritmo" id="toc-etapas-del-algoritmo" class="nav-link" data-scroll-target="#etapas-del-algoritmo"><span class="header-section-number">4.4</span> .Etapas del algoritmo</a></li>
+  <li><a href="#ejemplo-numérico-sencillo" id="toc-ejemplo-numérico-sencillo" class="nav-link" data-scroll-target="#ejemplo-numérico-sencillo"><span class="header-section-number">4.5</span> .Ejemplo numérico sencillo</a></li>
+  </ul></li>
+  <li><a href="#supuestos-características-y-limitaciones" id="toc-supuestos-características-y-limitaciones" class="nav-link" data-scroll-target="#supuestos-características-y-limitaciones"><span class="header-section-number">5</span> .Supuestos, características y limitaciones</a></li>
+  <li><a href="#preparación-de-datos-para-k-means-en-r" id="toc-preparación-de-datos-para-k-means-en-r" class="nav-link" data-scroll-target="#preparación-de-datos-para-k-means-en-r"><span class="header-section-number">6</span> .Preparación de datos para K-Means en R</a>
+  <ul class="collapse">
+  <li><a href="#selección-de-variables" id="toc-selección-de-variables" class="nav-link" data-scroll-target="#selección-de-variables"><span class="header-section-number">6.1</span> .Selección de variables</a></li>
+  <li><a href="#revisión-de-valores-faltantes" id="toc-revisión-de-valores-faltantes" class="nav-link" data-scroll-target="#revisión-de-valores-faltantes"><span class="header-section-number">6.2</span> .Revisión de valores faltantes</a></li>
+  <li><a href="#estandarización" id="toc-estandarización" class="nav-link" data-scroll-target="#estandarización"><span class="header-section-number">6.3</span> .Estandarización</a></li>
+  </ul></li>
+  <li><a href="#ejemplo-completo-en-r" id="toc-ejemplo-completo-en-r" class="nav-link" data-scroll-target="#ejemplo-completo-en-r"><span class="header-section-number">7</span> .Ejemplo completo en R</a>
+  <ul class="collapse">
+  <li><a href="#planteamiento-del-problema" id="toc-planteamiento-del-problema" class="nav-link" data-scroll-target="#planteamiento-del-problema"><span class="header-section-number">7.1</span> .Planteamiento del problema</a></li>
+  <li><a href="#generación-de-datos" id="toc-generación-de-datos" class="nav-link" data-scroll-target="#generación-de-datos"><span class="header-section-number">7.2</span> .Generación de datos</a></li>
+  <li><a href="#exploración-de-la-información" id="toc-exploración-de-la-información" class="nav-link" data-scroll-target="#exploración-de-la-información"><span class="header-section-number">7.3</span> .Exploración de la información</a></li>
+  <li><a href="#selección-y-estandarización-de-variables" id="toc-selección-y-estandarización-de-variables" class="nav-link" data-scroll-target="#selección-y-estandarización-de-variables"><span class="header-section-number">7.4</span> .Selección y estandarización de variables</a></li>
+  <li><a href="#aplicación-de-k-means" id="toc-aplicación-de-k-means" class="nav-link" data-scroll-target="#aplicación-de-k-means"><span class="header-section-number">7.5</span> .Aplicación de K-Means</a></li>
+  <li><a href="#asignar-los-grupos-a-los-municipios" id="toc-asignar-los-grupos-a-los-municipios" class="nav-link" data-scroll-target="#asignar-los-grupos-a-los-municipios"><span class="header-section-number">7.6</span> .Asignar los grupos a los municipios</a></li>
+  <li><a href="#visualizar-los-grupos" id="toc-visualizar-los-grupos" class="nav-link" data-scroll-target="#visualizar-los-grupos"><span class="header-section-number">7.7</span> .Visualizar los grupos</a></li>
+  </ul></li>
+  <li><a href="#selección-del-número-de-conglomerados" id="toc-selección-del-número-de-conglomerados" class="nav-link" data-scroll-target="#selección-del-número-de-conglomerados"><span class="header-section-number">8</span> .Selección del número de conglomerados</a>
+  <ul class="collapse">
+  <li><a href="#método-del-codo" id="toc-método-del-codo" class="nav-link" data-scroll-target="#método-del-codo"><span class="header-section-number">8.1</span> .Método del codo</a></li>
+  <li><a href="#método-de-la-silueta" id="toc-método-de-la-silueta" class="nav-link" data-scroll-target="#método-de-la-silueta"><span class="header-section-number">8.2</span> .Método de la silueta</a></li>
+  <li><a href="#comparación-de-soluciones" id="toc-comparación-de-soluciones" class="nav-link" data-scroll-target="#comparación-de-soluciones"><span class="header-section-number">8.3</span> .Comparación de soluciones</a></li>
+  </ul></li>
+  <li><a href="#evaluación-e-interpretación-de-los-grupos" id="toc-evaluación-e-interpretación-de-los-grupos" class="nav-link" data-scroll-target="#evaluación-e-interpretación-de-los-grupos"><span class="header-section-number">9</span> .Evaluación e interpretación de los grupos</a>
+  <ul class="collapse">
+  <li><a href="#coeficiente-de-silueta" id="toc-coeficiente-de-silueta" class="nav-link" data-scroll-target="#coeficiente-de-silueta"><span class="header-section-number">9.1</span> .Coeficiente de silueta</a></li>
+  <li><a href="#perfil-de-los-conglomerados" id="toc-perfil-de-los-conglomerados" class="nav-link" data-scroll-target="#perfil-de-los-conglomerados"><span class="header-section-number">9.2</span> .Perfil de los conglomerados</a></li>
+  <li><a href="#visualización-de-perfiles" id="toc-visualización-de-perfiles" class="nav-link" data-scroll-target="#visualización-de-perfiles"><span class="header-section-number">9.3</span> .Visualización de perfiles</a></li>
+  <li><a href="#distribución-de-municipios-por-grupo" id="toc-distribución-de-municipios-por-grupo" class="nav-link" data-scroll-target="#distribución-de-municipios-por-grupo"><span class="header-section-number">9.4</span> .Distribución de municipios por grupo</a></li>
+  </ul></li>
+  <li><a href="#sensibilidad-a-la-inicialización-y-reproducibilidad" id="toc-sensibilidad-a-la-inicialización-y-reproducibilidad" class="nav-link" data-scroll-target="#sensibilidad-a-la-inicialización-y-reproducibilidad"><span class="header-section-number">10</span> .Sensibilidad a la inicialización y reproducibilidad</a></li>
+  <li><a href="#buenas-prácticas-y-limitaciones-en-la-gestión-pública" id="toc-buenas-prácticas-y-limitaciones-en-la-gestión-pública" class="nav-link" data-scroll-target="#buenas-prácticas-y-limitaciones-en-la-gestión-pública"><span class="header-section-number">11</span> .Buenas prácticas y limitaciones en la gestión pública</a></li>
+  <li><a href="#actividades-para-el-estudiante" id="toc-actividades-para-el-estudiante" class="nav-link" data-scroll-target="#actividades-para-el-estudiante"><span class="header-section-number">12</span> .Actividades para el estudiante</a>
+  <ul class="collapse">
+  <li><a href="#actividad-1." id="toc-actividad-1." class="nav-link" data-scroll-target="#actividad-1."><span class="header-section-number">12.1</span> .Actividad 1.</a></li>
+  <li><a href="#actividad-2." id="toc-actividad-2." class="nav-link" data-scroll-target="#actividad-2."><span class="header-section-number">12.2</span> .Actividad 2.</a></li>
+  <li><a href="#actividad-3." id="toc-actividad-3." class="nav-link" data-scroll-target="#actividad-3."><span class="header-section-number">12.3</span> .Actividad 3.</a></li>
+  <li><a href="#actividad-4." id="toc-actividad-4." class="nav-link" data-scroll-target="#actividad-4."><span class="header-section-number">12.4</span> .Actividad 4.</a></li>
+  <li><a href="#actividad-5." id="toc-actividad-5." class="nav-link" data-scroll-target="#actividad-5."><span class="header-section-number">12.5</span> .Actividad 5.</a></li>
+  </ul></li>
+  <li><a href="#reto-de-aplicación" id="toc-reto-de-aplicación" class="nav-link" data-scroll-target="#reto-de-aplicación"><span class="header-section-number">13</span> .Reto de aplicación</a></li>
+  <li><a href="#conclusiones" id="toc-conclusiones" class="nav-link" data-scroll-target="#conclusiones"><span class="header-section-number">14</span> .Conclusiones</a></li>
+  <li><a href="#referencias-y-recursos" id="toc-referencias-y-recursos" class="nav-link" data-scroll-target="#referencias-y-recursos"><span class="header-section-number">15</span> .Referencias y recursos</a></li>
+  </ul>
+</nav>
+</div>
+<main class="content quarto-banner-title-block column-page-left" id="quarto-document-content">
+
+
+
+
+
+<div style="position:absolute; top:10px; right:10px;">
+<img src="Logo_Esap.png" width="180">
+</div>
+<style>
+body{
+  background-color:#f7f6ed;
+  font-size:130%;
+  text-align:justify;
+}
+</style>
+<section id="cargar-paquetes" class="level1" data-number="1">
+<h1 data-number="1"><span class="header-section-number">1</span> .Cargar paquetes</h1>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>ipak <span class="ot">&lt;-</span> <span class="cf">function</span>(pkg){</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">options</span>(<span class="at">repos =</span> <span class="fu">c</span>(<span class="at">CRAN=</span><span class="st">"https://cloud.r-project.org"</span>))</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  new.pkg <span class="ot">&lt;-</span> pkg[<span class="sc">!</span>(pkg <span class="sc">%in%</span> <span class="fu">rownames</span>(<span class="fu">installed.packages</span>()))]</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span>(<span class="fu">length</span>(new.pkg)) <span class="fu">install.packages</span>(new.pkg, <span class="at">dependencies =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">invisible</span>(<span class="fu">lapply</span>(pkg, <span class="cf">function</span>(p)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">suppressPackageStartupMessages</span>(<span class="fu">library</span>(p, <span class="at">character.only =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>packages <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"tidyverse"</span>,<span class="st">"kableExtra"</span>,<span class="st">"psych"</span>,<span class="st">"readxl"</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="fu">ipak</span>(packages)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+</div>
+</section>
+<section id="presentación" class="level1" data-number="2">
+<h1 data-number="2"><span class="header-section-number">2</span> .Presentación</h1>
+<p>El algoritmo K-Means es una de las técnicas más utilizadas en el análisis de conglomerados. Su propósito es dividir un conjunto de observaciones en un número definido de grupos, de tal forma que las unidades de un mismo grupo sean similares entre sí y diferentes de las unidades pertenecientes a otros grupos.</p>
+<p>En la administración pública puede utilizarse para identificar perfiles de municipios, instituciones educativas, centros de salud, dependencias o zonas de atención ciudadana. Por ejemplo, una gobernación puede agrupar municipios según sus indicadores de pobreza, cobertura educativa, acceso a servicios públicos e inversión social, con el propósito de reconocer perfiles territoriales y apoyar la planeación.</p>
+<p>Este módulo desarrolla la lógica matemática del algoritmo, su implementación en R y los procedimientos para evaluar la calidad e interpretación de los grupos obtenidos.</p>
+<section id="resultados-de-aprendizaje" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="resultados-de-aprendizaje"><span class="header-section-number">2.1</span> .Resultados de aprendizaje</h2>
+<p>Al finalizar el módulo, el estudiante estará en capacidad de:</p>
+<ul>
+<li>Explicar la lógica de funcionamiento de K-Means.</li>
+<li>Comprender el concepto de centroide y distancia euclidiana.</li>
+<li>Interpretar la función objetivo de K-Means.</li>
+<li>Preparar y estandarizar datos para el agrupamiento.</li>
+<li>Implementar K-Means en R mediante <code>kmeans()</code>.</li>
+<li>Seleccionar el número de conglomerados utilizando criterios gráficos y estadísticos.</li>
+<li>Evaluar los grupos mediante WSS, silueta y tamaño de los conglomerados.</li>
+<li>Interpretar los perfiles identificados en problemas de administración pública.</li>
+</ul>
+</section>
+</section>
+<section id="fundamentos-del-algoritmo-k-means" class="level1" data-number="3">
+<h1 data-number="3"><span class="header-section-number">3</span> .Fundamentos del algoritmo K-Means</h1>
+<section id="qué-es-k-means" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="qué-es-k-means"><span class="header-section-number">3.1</span> .¿Qué es K-Means?</h2>
+<p>K-Means es un algoritmo de aprendizaje no supervisado que organiza las observaciones en <span class="math inline">K</span> conglomerados. Cada conglomerado se representa mediante un centroide, que corresponde al vector de medias de las variables de las observaciones asignadas a ese grupo.</p>
+<p>El algoritmo busca que las observaciones de cada conglomerado estén lo más cerca posible de su centroide. Al mismo tiempo, procura que los grupos sean compactos con respecto a la distancia utilizada.</p>
+<p>La letra <span class="math inline">K</span> representa el número de conglomerados que se desea obtener. Este valor debe establecerse antes de ejecutar el algoritmo.</p>
+</section>
+<section id="ejemplo-en-administración-pública" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="ejemplo-en-administración-pública"><span class="header-section-number">3.2</span> .Ejemplo en administración pública</h2>
+<p>Una alcaldía desea clasificar sus puntos de atención ciudadana según las siguientes características:</p>
+<ul>
+<li>Número de usuarios atendidos mensualmente.</li>
+<li>Tiempo promedio de espera.</li>
+<li>Número de funcionarios.</li>
+<li>Porcentaje de trámites digitales.</li>
+<li>Costo mensual de operación.</li>
+</ul>
+<p>El objetivo es identificar grupos de puntos de atención con perfiles semejantes. Por ejemplo, podrían encontrarse puntos con alta demanda, puntos con baja demanda y atención rápida, o puntos con una proporción elevada de trámites digitales.</p>
+<p>Estas agrupaciones pueden apoyar decisiones sobre distribución de personal, modernización tecnológica y organización del servicio. Sin embargo, la pertenencia a un grupo no debe utilizarse por sí sola para calificar la calidad de una oficina.</p>
+</section>
+<section id="qué-significa-agrupar" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="qué-significa-agrupar"><span class="header-section-number">3.3</span> .¿Qué significa agrupar?</h2>
+<p>Supongamos que se tienen las siguientes observaciones en dos variables estandarizadas:</p>
+<table class="table">
+<thead>
+<tr class="header">
+<th>Municipio</th>
+<th style="text-align: right;">Pobreza (Z)</th>
+<th style="text-align: right;">Cobertura de acueducto (Z)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td style="text-align: right;">1.2</td>
+<td style="text-align: right;">-1.1</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">-0.9</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td style="text-align: right;">-0.8</td>
+<td style="text-align: right;">0.9</td>
+</tr>
+<tr class="even">
+<td>D</td>
+<td style="text-align: right;">-1.0</td>
+<td style="text-align: right;">1.1</td>
+</tr>
+</tbody>
+</table>
+<p>Visualmente, A y B tienen características cercanas, al igual que C y D. K-Means busca reconocer esta estructura y asignar las observaciones a grupos.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>ejemplo <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">municipio =</span> <span class="fu">c</span>(<span class="st">"A"</span>, <span class="st">"B"</span>, <span class="st">"C"</span>, <span class="st">"D"</span>),</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">pobreza_z =</span> <span class="fu">c</span>(<span class="fl">1.2</span>, <span class="fl">1.0</span>, <span class="sc">-</span><span class="fl">0.8</span>, <span class="sc">-</span><span class="fl">1.0</span>),</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">acueducto_z =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="fl">1.1</span>, <span class="sc">-</span><span class="fl">0.9</span>, <span class="fl">0.9</span>, <span class="fl">1.1</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(ejemplo, <span class="fu">aes</span>(pobreza_z, acueducto_z, <span class="at">label =</span> municipio)) <span class="sc">+</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="dv">4</span>) <span class="sc">+</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="at">nudge_y =</span> <span class="fl">0.12</span>) <span class="sc">+</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Ejemplo ilustrativo de observaciones similares"</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Pobreza estandarizada (Z)"</span>,</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Cobertura de acueducto estandarizada (Z)"</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-2-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+</section>
+<section id="lógica-matemática-de-k-means" class="level1" data-number="4">
+<h1 data-number="4"><span class="header-section-number">4</span> .Lógica matemática de K-Means</h1>
+<section id="distancia-euclidiana" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="distancia-euclidiana"><span class="header-section-number">4.1</span> .Distancia euclidiana</h2>
+<p>K-Means utiliza habitualmente la distancia euclidiana para medir la separación entre una observación y un centroide.</p>
+<p>Para dos observaciones <span class="math inline">i</span> y <span class="math inline">j</span>, con <span class="math inline">p</span> variables:</p>
+<p><span class="math display">
+d(i,j)=\sqrt{\sum_{r=1}^{p}(x_{ir}-x_{jr})^2}
+</span></p>
+<p>En el caso de dos variables:</p>
+<p><span class="math display">
+d(i,j)=\sqrt{(x_{i1}-x_{j1})^2+(x_{i2}-x_{j2})^2}
+</span></p>
+<p>Una distancia pequeña indica que las observaciones tienen valores cercanos en las variables analizadas.</p>
+</section>
+<section id="centroide-de-un-conglomerado" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="centroide-de-un-conglomerado"><span class="header-section-number">4.2</span> .Centroide de un conglomerado</h2>
+<p>El centroide de un grupo es el promedio de cada variable entre las observaciones que pertenecen a ese grupo.</p>
+<p>Para el conglomerado <span class="math inline">k</span>, el centroide de la variable <span class="math inline">j</span> se calcula como:</p>
+<p><span class="math display">
+\mu_{kj}=\frac{1}{n_k}\sum_{i\in C_k}x_{ij}
+</span></p>
+<p>Donde:</p>
+<ul>
+<li><span class="math inline">\mu_{kj}</span>: coordenada del centroide del grupo <span class="math inline">k</span> en la variable <span class="math inline">j</span>.</li>
+<li><span class="math inline">C_k</span>: conjunto de observaciones del grupo <span class="math inline">k</span>.</li>
+<li><span class="math inline">n_k</span>: número de observaciones del grupo <span class="math inline">k</span>.</li>
+<li><span class="math inline">x_{ij}</span>: valor de la observación <span class="math inline">i</span> en la variable <span class="math inline">j</span>.</li>
+</ul>
+</section>
+<section id="función-objetivo" class="level2" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="función-objetivo"><span class="header-section-number">4.3</span> .Función objetivo</h2>
+<p>K-Means busca minimizar la suma de cuadrados dentro de los conglomerados, denominada WSS (<em>Within-Cluster Sum of Squares</em>):</p>
+<p><span class="math display">
+WSS=\sum_{k=1}^{K}\sum_{i\in C_k}
+\|x_i-\mu_k\|^2
+</span></p>
+<p>Esta expresión representa la suma de las distancias euclidianas al cuadrado entre cada observación y el centroide de su grupo.</p>
+<p>Una solución con menor WSS presenta grupos más compactos según este criterio. Sin embargo, el WSS disminuye al aumentar <span class="math inline">K</span>, por lo que no basta con escoger el mayor número posible de grupos.</p>
+</section>
+<section id="etapas-del-algoritmo" class="level2" data-number="4.4">
+<h2 data-number="4.4" class="anchored" data-anchor-id="etapas-del-algoritmo"><span class="header-section-number">4.4</span> .Etapas del algoritmo</h2>
+<p>El procedimiento básico de K-Means es el siguiente:</p>
+<ol type="1">
+<li><strong>Definir</strong> <span class="math inline">K</span>: establecer el número de conglomerados.</li>
+<li><strong>Inicializar centroides:</strong> seleccionar <span class="math inline">K</span> centros iniciales, generalmente de forma aleatoria.</li>
+<li><strong>Asignar observaciones:</strong> calcular la distancia de cada observación a los centroides y asignarla al centro más cercano.</li>
+<li><strong>Actualizar centroides:</strong> calcular las medias de las observaciones asignadas a cada grupo.</li>
+<li><strong>Repetir:</strong> volver a asignar observaciones y actualizar centroides.</li>
+<li><strong>Converger:</strong> detener el proceso cuando las asignaciones dejan de cambiar o se alcanza el límite de iteraciones.</li>
+</ol>
+</section>
+<section id="ejemplo-numérico-sencillo" class="level2" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="ejemplo-numérico-sencillo"><span class="header-section-number">4.5</span> .Ejemplo numérico sencillo</h2>
+<p>Considere tres puntos de atención representados por dos variables estandarizadas:</p>
+<table class="table">
+<thead>
+<tr class="header">
+<th>Punto</th>
+<th style="text-align: right;">Usuarios (Z)</th>
+<th style="text-align: right;">Espera (Z)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td style="text-align: right;">-1.0</td>
+<td style="text-align: right;">-0.8</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td style="text-align: right;">-0.8</td>
+<td style="text-align: right;">-1.0</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">0.9</td>
+</tr>
+</tbody>
+</table>
+<p>Si se utiliza <span class="math inline">K=2</span>, es razonable que A y B queden juntos y C forme otro grupo. El centroide del grupo formado por A y B sería:</p>
+<p><span class="math display">
+\mu_1=
+\left(
+\frac{-1.0+(-0.8)}{2},
+\frac{-0.8+(-1.0)}{2}
+\right)
+=(-0.9,-0.9)
+</span></p>
+<p>La distancia de A al centroide es:</p>
+<p><span class="math display">
+d(A,\mu_1)=
+\sqrt{(-1.0+0.9)^2+(-0.8+0.9)^2}
+</span></p>
+<p><span class="math display">
+d(A,\mu_1)=\sqrt{0.01+0.01}\approx 0.1414
+</span></p>
+<p>Este cálculo ilustra cómo el algoritmo representa un grupo mediante su centro y evalúa la proximidad de las observaciones a dicho centro.</p>
+</section>
+</section>
+<section id="supuestos-características-y-limitaciones" class="level1" data-number="5">
+<h1 data-number="5"><span class="header-section-number">5</span> .Supuestos, características y limitaciones</h1>
+<p>K-Means no requiere normalidad multivariada ni una variable respuesta. Sin embargo, su funcionamiento se basa en decisiones y características que deben tenerse en cuenta:</p>
+<ul>
+<li>Las variables deben ser numéricas para su aplicación estándar.</li>
+<li>La distancia euclidiana hace que la escala de las variables sea importante.</li>
+<li>Se debe definir previamente el número de grupos.</li>
+<li>El algoritmo puede ser sensible a valores atípicos.</li>
+<li>La solución puede depender de la selección inicial de centroides.</li>
+<li>Tiende a funcionar mejor cuando los grupos son relativamente compactos y separados.</li>
+<li>Puede no identificar adecuadamente grupos alargados, anidados o con densidades muy diferentes.</li>
+</ul>
+<p>No se debe confundir la minimización del WSS con la demostración de que los grupos representan categorías reales o naturales.</p>
+</section>
+<section id="preparación-de-datos-para-k-means-en-r" class="level1" data-number="6">
+<h1 data-number="6"><span class="header-section-number">6</span> .Preparación de datos para K-Means en R</h1>
+<p><strong>Instalación y carga de paquetes</strong></p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Ejecutar una sola vez si los paquetes no están instalados</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co"># install.packages(c("tidyverse", "factoextra", "cluster"))</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(factoextra)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cluster)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+</div>
+<section id="selección-de-variables" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="selección-de-variables"><span class="header-section-number">6.1</span> .Selección de variables</h2>
+<p>Se deben seleccionar variables relevantes para el problema de estudio. Los identificadores, como el código o nombre de un municipio, no deben incluirse en el cálculo de distancias.</p>
+</section>
+<section id="revisión-de-valores-faltantes" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="revisión-de-valores-faltantes"><span class="header-section-number">6.2</span> .Revisión de valores faltantes</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Ejemplo de revisión</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># colSums(is.na(base_datos))</span></span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+</div>
+<p>K-Means no admite valores faltantes. Antes de aplicarlo se deben estudiar los registros incompletos y decidir cómo tratarlos. La imputación debe justificarse y no debe ocultar problemas de calidad de la información.</p>
+</section>
+<section id="estandarización" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="estandarización"><span class="header-section-number">6.3</span> .Estandarización</h2>
+<p>Cuando las variables tienen unidades o escalas distintas, es habitual utilizar <code>scale()</code>:</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Ejemplo general</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># variables &lt;- base_datos %&gt;%</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co">#   select(variable1, variable2, variable3)</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># datos_estandarizados &lt;- scale(variables)</span></span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+</div>
+<p>La estandarización transforma cada variable para que tenga media aproximadamente cero y desviación estándar aproximadamente uno.</p>
+</section>
+</section>
+<section id="ejemplo-completo-en-r" class="level1" data-number="7">
+<h1 data-number="7"><span class="header-section-number">7</span> .Ejemplo completo en R</h1>
+<p><strong>agrupamiento de municipios</strong></p>
+<section id="planteamiento-del-problema" class="level2" data-number="7.1">
+<h2 data-number="7.1" class="anchored" data-anchor-id="planteamiento-del-problema"><span class="header-section-number">7.1</span> .Planteamiento del problema</h2>
+<p>Una gobernación desea identificar perfiles de municipios para orientar la planeación territorial. Se dispone de cinco indicadores:</p>
+<ol type="1">
+<li>Pobreza multidimensional (%).</li>
+<li>Cobertura educativa (%).</li>
+<li>Cobertura de acueducto (%).</li>
+<li>Desempleo (%).</li>
+<li>Inversión social por habitante (miles de pesos).</li>
+</ol>
+<p>Se utilizará K-Means para identificar grupos de municipios con características semejantes.</p>
+<blockquote class="blockquote">
+<p>Los datos del ejercicio son simulados y tienen fines exclusivamente pedagógicos. No corresponden a estadísticas oficiales.</p>
+</blockquote>
+</section>
+<section id="generación-de-datos" class="level2" data-number="7.2">
+<h2 data-number="7.2" class="anchored" data-anchor-id="generación-de-datos"><span class="header-section-number">7.2</span> .Generación de datos</h2>
+<p>Se simularán 90 municipios con tres perfiles ilustrativos. La variable utilizada internamente para generar los perfiles no se incorporará a las variables del análisis.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">90</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>perfil_simulado <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>, <span class="at">each =</span> <span class="dv">30</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>datos <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">municipio =</span> <span class="fu">paste</span>(<span class="st">"Municipio"</span>, <span class="fu">sprintf</span>(<span class="st">"%02d"</span>, <span class="dv">1</span><span class="sc">:</span>n)),</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">pobreza =</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">42</span>, <span class="dv">5</span>),</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">25</span>, <span class="dv">4</span>),</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">12</span>, <span class="dv">3</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">cobertura_educativa =</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">65</span>, <span class="dv">5</span>),</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">79</span>, <span class="dv">5</span>),</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">92</span>, <span class="dv">3</span>)</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">cobertura_acueducto =</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">48</span>, <span class="dv">7</span>),</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">72</span>, <span class="dv">6</span>),</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">94</span>, <span class="dv">3</span>)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">desempleo =</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">16</span>, <span class="dv">2</span>),</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">11</span>, <span class="dv">2</span>),</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">7</span>, <span class="fl">1.5</span>)</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">inversion_social =</span> <span class="fu">case_when</span>(</span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">450</span>, <span class="dv">50</span>),</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">2</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">700</span>, <span class="dv">65</span>),</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>    perfil_simulado <span class="sc">==</span> <span class="dv">3</span> <span class="sc">~</span> <span class="fu">rnorm</span>(n, <span class="dv">1000</span>, <span class="dv">85</span>)</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>) <span class="sc">%&gt;%</span></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>      <span class="fu">c</span>(pobreza, cobertura_educativa, cobertura_acueducto, desempleo),</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>      <span class="sc">~</span> <span class="fu">pmin</span>(<span class="fu">pmax</span>(.x, <span class="dv">0</span>), <span class="dv">100</span>)</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">inversion_social =</span> <span class="fu">pmax</span>(inversion_social, <span class="dv">50</span>)</span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(datos)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 6 × 6
+  municipio    pobreza cobertura_educativa cobertura_acueducto desempleo
+  &lt;chr&gt;          &lt;dbl&gt;               &lt;dbl&gt;               &lt;dbl&gt;     &lt;dbl&gt;
+1 Municipio 01    44.6                66.8                51.3      14.9
+2 Municipio 02    36.6                63.8                53.5      16.7
+3 Municipio 03    42.7                64.2                53.8      22.8
+4 Municipio 04    41.6                69.4                51.8      15.3
+5 Municipio 05    38.7                68.0                39.3      19.6
+6 Municipio 06    29.4                69.6                45.1      12.8
+# ℹ 1 more variable: inversion_social &lt;dbl&gt;</code></pre>
+</div>
+</div>
+</section>
+<section id="exploración-de-la-información" class="level2" data-number="7.3">
+<h2 data-number="7.3" class="anchored" data-anchor-id="exploración-de-la-información"><span class="header-section-number">7.3</span> .Exploración de la información</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(datos)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 90
+Columns: 6
+$ municipio           &lt;chr&gt; "Municipio 01", "Municipio 02", "Municipio 03", "M…
+$ pobreza             &lt;dbl&gt; 44.60295, 36.60155, 42.69619, 41.57626, 38.66680, …
+$ cobertura_educativa &lt;dbl&gt; 66.75942, 63.76335, 64.18204, 69.36180, 68.02969, …
+$ cobertura_acueducto &lt;dbl&gt; 51.32613, 53.54334, 53.81890, 51.84089, 39.30408, …
+$ desempleo           &lt;dbl&gt; 14.93531, 16.65642, 22.83296, 15.28907, 19.57575, …
+$ inversion_social    &lt;dbl&gt; 451.1922, 407.2282, 424.3245, 507.5020, 377.3720, …</code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(datos)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>  municipio            pobreza      cobertura_educativa cobertura_acueducto
+ Length:90          Min.   : 8.79   Min.   :56.89       Min.   : 39.30     
+ Class :character   1st Qu.:14.10   1st Qu.:68.05       1st Qu.: 52.67     
+ Mode  :character   Median :26.51   Median :79.82       Median : 68.30     
+                    Mean   :26.75   Mean   :78.97       Mean   : 70.53     
+                    3rd Qu.:38.34   3rd Qu.:89.99       3rd Qu.: 90.68     
+                    Max.   :51.54   Max.   :99.68       Max.   :100.00     
+   desempleo      inversion_social
+ Min.   : 5.001   Min.   : 360.0  
+ 1st Qu.: 8.083   1st Qu.: 490.9  
+ Median :10.654   Median : 697.6  
+ Mean   :11.330   Mean   : 707.7  
+ 3rd Qu.:14.846   3rd Qu.: 909.7  
+ Max.   :22.833   Max.   :1161.4  </code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Valores faltantes por variable</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="fu">colSums</span>(<span class="fu">is.na</span>(datos))</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>          municipio             pobreza cobertura_educativa cobertura_acueducto 
+                  0                   0                   0                   0 
+          desempleo    inversion_social 
+                  0                   0 </code></pre>
+</div>
+</div>
+<p>Visualizamos la relación entre pobreza y cobertura de acueducto:</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(datos, <span class="fu">aes</span>(<span class="at">x =</span> pobreza, <span class="at">y =</span> cobertura_acueducto)) <span class="sc">+</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.75</span>, <span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Pobreza y cobertura de acueducto en municipios"</span>,</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Pobreza multidimensional (%)"</span>,</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Cobertura de acueducto (%)"</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-8-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="selección-y-estandarización-de-variables" class="level2" data-number="7.4">
+<h2 data-number="7.4" class="anchored" data-anchor-id="selección-y-estandarización-de-variables"><span class="header-section-number">7.4</span> .Selección y estandarización de variables</h2>
+<p>Se excluye <code>municipio</code> porque es un identificador. Las cinco variables cuantitativas se utilizarán para construir los conglomerados.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>variables <span class="ot">&lt;-</span> datos <span class="sc">%&gt;%</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    pobreza,</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    cobertura_educativa,</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    cobertura_acueducto,</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    desempleo,</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    inversion_social</span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>datos_z <span class="ot">&lt;-</span> <span class="fu">scale</span>(variables)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Comprobar medias y desviaciones estándar</span></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">colMeans</span>(datos_z), <span class="dv">3</span>)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>            pobreza cobertura_educativa cobertura_acueducto           desempleo 
+                  0                   0                   0                   0 
+   inversion_social 
+                  0 </code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">apply</span>(datos_z, <span class="dv">2</span>, sd), <span class="dv">3</span>)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>            pobreza cobertura_educativa cobertura_acueducto           desempleo 
+                  1                   1                   1                   1 
+   inversion_social 
+                  1 </code></pre>
+</div>
+</div>
+</section>
+<section id="aplicación-de-k-means" class="level2" data-number="7.5">
+<h2 data-number="7.5" class="anchored" data-anchor-id="aplicación-de-k-means"><span class="header-section-number">7.5</span> .Aplicación de K-Means</h2>
+<p>Se establece <span class="math inline">K=3</span> para este primer ejercicio. Posteriormente se evaluará si esta cantidad de grupos resulta razonable.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>modelo_kmeans <span class="ot">&lt;-</span> <span class="fu">kmeans</span>(</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">x =</span> datos_z,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">centers =</span> <span class="dv">3</span>,</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">nstart =</span> <span class="dv">50</span>,</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">iter.max =</span> <span class="dv">100</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>modelo_kmeans</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>K-means clustering with 3 clusters of sizes 30, 30, 30
+
+Cluster means:
+      pobreza cobertura_educativa cobertura_acueducto  desempleo
+1  1.17399243         -1.13581447         -1.15413110  1.1319996
+2 -1.13054406          1.12441497          1.20225438 -0.9931307
+3 -0.04344837          0.01139949         -0.04812328 -0.1388689
+  inversion_social
+1      -1.13291897
+2       1.16470741
+3      -0.03178844
+
+Clustering vector:
+ [1] 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3 3 3 3 3 3 3 3
+[39] 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+[77] 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+
+Within cluster sum of squares by cluster:
+[1] 24.13396 12.69990 20.54769
+ (between_SS / total_SS =  87.1 %)
+
+Available components:
+
+[1] "cluster"      "centers"      "totss"        "withinss"     "tot.withinss"
+[6] "betweenss"    "size"         "iter"         "ifault"      </code></pre>
+</div>
+</div>
+<p>Interpretación de los argumentos:</p>
+<ul>
+<li><code>x</code>: matriz de variables numéricas.</li>
+<li><code>centers</code>: número de conglomerados.</li>
+<li><code>nstart</code>: cantidad de inicializaciones aleatorias.</li>
+<li><code>iter.max</code>: máximo de iteraciones por inicialización.</li>
+</ul>
+<p>Resultados principales:</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Tamaño de cada conglomerado</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>modelo_kmeans<span class="sc">$</span>size</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 30 30 30</code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Coordenadas de los centroides en escala estandarizada</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>modelo_kmeans<span class="sc">$</span>centers</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>      pobreza cobertura_educativa cobertura_acueducto  desempleo
+1  1.17399243         -1.13581447         -1.15413110  1.1319996
+2 -1.13054406          1.12441497          1.20225438 -0.9931307
+3 -0.04344837          0.01139949         -0.04812328 -0.1388689
+  inversion_social
+1      -1.13291897
+2       1.16470741
+3      -0.03178844</code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Suma de cuadrados dentro de los grupos</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>modelo_kmeans<span class="sc">$</span>withinss</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 24.13396 12.69990 20.54769</code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Suma total de cuadrados dentro de los grupos</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>modelo_kmeans<span class="sc">$</span>tot.withinss</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 57.38155</code></pre>
+</div>
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Suma de cuadrados entre grupos</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>modelo_kmeans<span class="sc">$</span>betweenss</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 387.6185</code></pre>
+</div>
+</div>
+</section>
+<section id="asignar-los-grupos-a-los-municipios" class="level2" data-number="7.6">
+<h2 data-number="7.6" class="anchored" data-anchor-id="asignar-los-grupos-a-los-municipios"><span class="header-section-number">7.6</span> .Asignar los grupos a los municipios</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>datos_resultado <span class="ot">&lt;-</span> datos <span class="sc">%&gt;%</span></span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">conglomerado =</span> <span class="fu">factor</span>(modelo_kmeans<span class="sc">$</span>cluster)</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(datos_resultado)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 6 × 7
+  municipio    pobreza cobertura_educativa cobertura_acueducto desempleo
+  &lt;chr&gt;          &lt;dbl&gt;               &lt;dbl&gt;               &lt;dbl&gt;     &lt;dbl&gt;
+1 Municipio 01    44.6                66.8                51.3      14.9
+2 Municipio 02    36.6                63.8                53.5      16.7
+3 Municipio 03    42.7                64.2                53.8      22.8
+4 Municipio 04    41.6                69.4                51.8      15.3
+5 Municipio 05    38.7                68.0                39.3      19.6
+6 Municipio 06    29.4                69.6                45.1      12.8
+# ℹ 2 more variables: inversion_social &lt;dbl&gt;, conglomerado &lt;fct&gt;</code></pre>
+</div>
+</div>
+</section>
+<section id="visualizar-los-grupos" class="level2" data-number="7.7">
+<h2 data-number="7.7" class="anchored" data-anchor-id="visualizar-los-grupos"><span class="header-section-number">7.7</span> .Visualizar los grupos</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_cluster</span>(</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>  modelo_kmeans,</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> datos_z,</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">geom =</span> <span class="st">"point"</span>,</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">ellipse.type =</span> <span class="st">"norm"</span>,</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">ggtheme =</span> <span class="fu">theme_minimal</span>()</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Agrupamiento de municipios mediante K-Means"</span>,</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Representación de los grupos en dos dimensiones"</span></span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>  )</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-13-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>La figura representa los datos en una proyección de dos dimensiones. Aunque es útil para explorar la separación, el algoritmo se ajustó utilizando todas las variables seleccionadas.</p>
+</section>
+</section>
+<section id="selección-del-número-de-conglomerados" class="level1" data-number="8">
+<h1 data-number="8"><span class="header-section-number">8</span> .Selección del número de conglomerados</h1>
+<p>El número de grupos no debe elegirse arbitrariamente. Se recomienda combinar criterios estadísticos con el conocimiento del problema.</p>
+<section id="método-del-codo" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="método-del-codo"><span class="header-section-number">8.1</span> .Método del codo</h2>
+<p>Se calcula el WSS para distintos valores de <span class="math inline">K</span>.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_nbclust</span>(</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>  datos_z,</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>  kmeans,</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"wss"</span>,</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">k.max =</span> <span class="dv">10</span>,</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">nstart =</span> <span class="dv">30</span></span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Método del codo para seleccionar K"</span>,</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Número de conglomerados"</span>,</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"WSS"</span></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb34-15"><a href="#cb34-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-14-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+<p><strong>Interpretación:</strong> al aumentar <span class="math inline">K</span>, el WSS disminuye porque cada grupo contiene menos observaciones. Se busca un punto de inflexión donde agregar otro grupo produzca una mejora relativamente pequeña.</p>
+</section>
+<section id="método-de-la-silueta" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="método-de-la-silueta"><span class="header-section-number">8.2</span> .Método de la silueta</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_nbclust</span>(</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>  datos_z,</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>  kmeans,</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">"silhouette"</span>,</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">k.max =</span> <span class="dv">10</span>,</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">nstart =</span> <span class="dv">30</span></span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb35-10"><a href="#cb35-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb35-11"><a href="#cb35-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Selección de K mediante el coeficiente de silueta"</span>,</span>
+<span id="cb35-12"><a href="#cb35-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Número de conglomerados"</span>,</span>
+<span id="cb35-13"><a href="#cb35-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Silueta promedio"</span></span>
+<span id="cb35-14"><a href="#cb35-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb35-15"><a href="#cb35-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-15-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>La silueta promedio permite evaluar qué tan bien separadas se encuentran las observaciones de sus grupos. Un valor mayor suele indicar grupos más definidos, aunque no sustituye la interpretación sustantiva.</p>
+</section>
+<section id="comparación-de-soluciones" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="comparación-de-soluciones"><span class="header-section-number">8.3</span> .Comparación de soluciones</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>evaluar_k <span class="ot">&lt;-</span> <span class="cf">function</span>(k, x) {</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">123</span>)</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>  ajuste <span class="ot">&lt;-</span> <span class="fu">kmeans</span>(x, <span class="at">centers =</span> k, <span class="at">nstart =</span> <span class="dv">30</span>)</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>  distancias <span class="ot">&lt;-</span> <span class="fu">dist</span>(x)</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>  sil <span class="ot">&lt;-</span> <span class="fu">silhouette</span>(ajuste<span class="sc">$</span>cluster, distancias)</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">K =</span> k,</span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">WSS =</span> ajuste<span class="sc">$</span>tot.withinss,</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">Silueta_promedio =</span> <span class="fu">mean</span>(sil[, <span class="st">"sil_width"</span>]),</span>
+<span id="cb36-12"><a href="#cb36-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">Tamano_minimo =</span> <span class="fu">min</span>(ajuste<span class="sc">$</span>size),</span>
+<span id="cb36-13"><a href="#cb36-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">Tamano_maximo =</span> <span class="fu">max</span>(ajuste<span class="sc">$</span>size)</span>
+<span id="cb36-14"><a href="#cb36-14" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb36-15"><a href="#cb36-15" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb36-16"><a href="#cb36-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-17"><a href="#cb36-17" aria-hidden="true" tabindex="-1"></a>comparacion_k <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(<span class="dv">2</span><span class="sc">:</span><span class="dv">8</span>, evaluar_k, <span class="at">x =</span> datos_z)</span>
+<span id="cb36-18"><a href="#cb36-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb36-19"><a href="#cb36-19" aria-hidden="true" tabindex="-1"></a>comparacion_k</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 7 × 5
+      K   WSS Silueta_promedio Tamano_minimo Tamano_maximo
+  &lt;int&gt; &lt;dbl&gt;            &lt;dbl&gt;         &lt;int&gt;         &lt;int&gt;
+1     2 147.             0.552            32            58
+2     3  57.4            0.596            30            30
+3     4  48.9            0.511             7            30
+4     5  43.7            0.400             7            30
+5     6  39.8            0.258             7            23
+6     7  35.8            0.238             7            18
+7     8  32.8            0.233             6            17</code></pre>
+</div>
+</div>
+<p>Esta tabla facilita contrastar compactación, separación y tamaños de los grupos. No se debe seleccionar <span class="math inline">K</span> exclusivamente por una métrica si la solución resultante carece de utilidad para el problema público.</p>
+</section>
+</section>
+<section id="evaluación-e-interpretación-de-los-grupos" class="level1" data-number="9">
+<h1 data-number="9"><span class="header-section-number">9</span> .Evaluación e interpretación de los grupos</h1>
+<section id="coeficiente-de-silueta" class="level2" data-number="9.1">
+<h2 data-number="9.1" class="anchored" data-anchor-id="coeficiente-de-silueta"><span class="header-section-number">9.1</span> .Coeficiente de silueta</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>distancias <span class="ot">&lt;-</span> <span class="fu">dist</span>(datos_z)</span>
+<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>sil_kmeans <span class="ot">&lt;-</span> <span class="fu">silhouette</span>(</span>
+<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  modelo_kmeans<span class="sc">$</span>cluster,</span>
+<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>  distancias</span>
+<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a><span class="fu">fviz_silhouette</span>(sil_kmeans)</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>  cluster size ave.sil.width
+1       1   30          0.57
+2       2   30          0.66
+3       3   30          0.55</code></pre>
+</div>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-17-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(sil_kmeans[, <span class="st">"sil_width"</span>])</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.5958324</code></pre>
+</div>
+</div>
+<p>Interpretación orientativa:</p>
+<ul>
+<li>Valores cercanos a 1: observaciones bien asignadas.</li>
+<li>Valores cercanos a 0: observaciones ubicadas entre grupos.</li>
+<li>Valores negativos: observaciones que podrían estar más cerca de otro conglomerado.</li>
+</ul>
+<p>También conviene examinar la silueta por conglomerado, porque el promedio general puede ocultar grupos con asignaciones deficientes.</p>
+</section>
+<section id="perfil-de-los-conglomerados" class="level2" data-number="9.2">
+<h2 data-number="9.2" class="anchored" data-anchor-id="perfil-de-los-conglomerados"><span class="header-section-number">9.2</span> .Perfil de los conglomerados</h2>
+<p>Para interpretar los grupos se calculan promedios en las unidades originales.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a>perfil_grupos <span class="ot">&lt;-</span> datos_resultado <span class="sc">%&gt;%</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(conglomerado) <span class="sc">%&gt;%</span></span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">municipios =</span> <span class="fu">n</span>(),</span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">pobreza_media =</span> <span class="fu">mean</span>(pobreza),</span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">cobertura_educativa_media =</span> <span class="fu">mean</span>(cobertura_educativa),</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">cobertura_acueducto_media =</span> <span class="fu">mean</span>(cobertura_acueducto),</span>
+<span id="cb42-8"><a href="#cb42-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">desempleo_medio =</span> <span class="fu">mean</span>(desempleo),</span>
+<span id="cb42-9"><a href="#cb42-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">inversion_social_media =</span> <span class="fu">mean</span>(inversion_social),</span>
+<span id="cb42-10"><a href="#cb42-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb42-11"><a href="#cb42-11" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb42-12"><a href="#cb42-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-13"><a href="#cb42-13" aria-hidden="true" tabindex="-1"></a>perfil_grupos</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 7
+  conglomerado municipios pobreza_media cobertura_educativa_media
+  &lt;fct&gt;             &lt;int&gt;         &lt;dbl&gt;                     &lt;dbl&gt;
+1 1                    30          41.6                      65.5
+2 2                    30          12.4                      92.3
+3 3                    30          26.2                      79.1
+# ℹ 3 more variables: cobertura_acueducto_media &lt;dbl&gt;, desempleo_medio &lt;dbl&gt;,
+#   inversion_social_media &lt;dbl&gt;</code></pre>
+</div>
+</div>
+<p>Los centroides en escala original se pueden calcular de la siguiente manera:</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a>centroides_originales <span class="ot">&lt;-</span> datos_resultado <span class="sc">%&gt;%</span></span>
+<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(conglomerado) <span class="sc">%&gt;%</span></span>
+<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(</span>
+<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">c</span>(pobreza, cobertura_educativa, cobertura_acueducto,</span>
+<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>        desempleo, inversion_social),</span>
+<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>      mean</span>
+<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>centroides_originales</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 6
+  conglomerado pobreza cobertura_educativa cobertura_acueducto desempleo
+  &lt;fct&gt;          &lt;dbl&gt;               &lt;dbl&gt;               &lt;dbl&gt;     &lt;dbl&gt;
+1 1               41.6                65.5                48.6     16.1 
+2 2               12.4                92.3                93.4      7.18
+3 3               26.2                79.1                69.6     10.8 
+# ℹ 1 more variable: inversion_social &lt;dbl&gt;</code></pre>
+</div>
+</div>
+</section>
+<section id="visualización-de-perfiles" class="level2" data-number="9.3">
+<h2 data-number="9.3" class="anchored" data-anchor-id="visualización-de-perfiles"><span class="header-section-number">9.3</span> .Visualización de perfiles</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>perfiles_largos <span class="ot">&lt;-</span> datos_resultado <span class="sc">%&gt;%</span></span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(</span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>    conglomerado,</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>    pobreza,</span>
+<span id="cb46-5"><a href="#cb46-5" aria-hidden="true" tabindex="-1"></a>    cobertura_educativa,</span>
+<span id="cb46-6"><a href="#cb46-6" aria-hidden="true" tabindex="-1"></a>    cobertura_acueducto,</span>
+<span id="cb46-7"><a href="#cb46-7" aria-hidden="true" tabindex="-1"></a>    desempleo,</span>
+<span id="cb46-8"><a href="#cb46-8" aria-hidden="true" tabindex="-1"></a>    inversion_social</span>
+<span id="cb46-9"><a href="#cb46-9" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb46-10"><a href="#cb46-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_longer</span>(</span>
+<span id="cb46-11"><a href="#cb46-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">cols =</span> <span class="sc">-</span>conglomerado,</span>
+<span id="cb46-12"><a href="#cb46-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">names_to =</span> <span class="st">"indicador"</span>,</span>
+<span id="cb46-13"><a href="#cb46-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">values_to =</span> <span class="st">"valor"</span></span>
+<span id="cb46-14"><a href="#cb46-14" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">%&gt;%</span></span>
+<span id="cb46-15"><a href="#cb46-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(conglomerado, indicador) <span class="sc">%&gt;%</span></span>
+<span id="cb46-16"><a href="#cb46-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
+<span id="cb46-17"><a href="#cb46-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">promedio =</span> <span class="fu">mean</span>(valor),</span>
+<span id="cb46-18"><a href="#cb46-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
+<span id="cb46-19"><a href="#cb46-19" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb46-20"><a href="#cb46-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb46-21"><a href="#cb46-21" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(</span>
+<span id="cb46-22"><a href="#cb46-22" aria-hidden="true" tabindex="-1"></a>  perfiles_largos,</span>
+<span id="cb46-23"><a href="#cb46-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">aes</span>(</span>
+<span id="cb46-24"><a href="#cb46-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> indicador,</span>
+<span id="cb46-25"><a href="#cb46-25" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> promedio,</span>
+<span id="cb46-26"><a href="#cb46-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">group =</span> conglomerado,</span>
+<span id="cb46-27"><a href="#cb46-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> conglomerado</span>
+<span id="cb46-28"><a href="#cb46-28" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb46-29"><a href="#cb46-29" aria-hidden="true" tabindex="-1"></a>) <span class="sc">+</span></span>
+<span id="cb46-30"><a href="#cb46-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb46-31"><a href="#cb46-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb46-32"><a href="#cb46-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb46-33"><a href="#cb46-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Perfil promedio de los conglomerados"</span>,</span>
+<span id="cb46-34"><a href="#cb46-34" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> <span class="st">"Indicador"</span>,</span>
+<span id="cb46-35"><a href="#cb46-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">y =</span> <span class="st">"Promedio"</span>,</span>
+<span id="cb46-36"><a href="#cb46-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">color =</span> <span class="st">"Conglomerado"</span></span>
+<span id="cb46-37"><a href="#cb46-37" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb46-38"><a href="#cb46-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
+<span id="cb46-39"><a href="#cb46-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">axis.text.x =</span> <span class="fu">element_text</span>(<span class="at">angle =</span> <span class="dv">25</span>, <span class="at">hjust =</span> <span class="dv">1</span>))</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="index_files/figure-html/unnamed-chunk-21-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" style="width:70.0%"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Debido a que los indicadores tienen unidades distintas, se debe comparar cada indicador entre grupos y no interpretar directamente las magnitudes de variables diferentes.</p>
+</section>
+<section id="distribución-de-municipios-por-grupo" class="level2" data-number="9.4">
+<h2 data-number="9.4" class="anchored" data-anchor-id="distribución-de-municipios-por-grupo"><span class="header-section-number">9.4</span> .Distribución de municipios por grupo</h2>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>datos_resultado <span class="sc">%&gt;%</span></span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(conglomerado) <span class="sc">%&gt;%</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">porcentaje =</span> <span class="dv">100</span> <span class="sc">*</span> n <span class="sc">/</span> <span class="fu">sum</span>(n)</span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>  )</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 3 × 3
+  conglomerado     n porcentaje
+  &lt;fct&gt;        &lt;int&gt;      &lt;dbl&gt;
+1 1               30       33.3
+2 2               30       33.3
+3 3               30       33.3</code></pre>
+</div>
+</div>
+<p>Una solución puede tener grupos de tamaños distintos. Los grupos pequeños no son necesariamente incorrectos, pero deben revisarse para establecer si representan perfiles específicos o si son consecuencia de valores atípicos.</p>
+</section>
+</section>
+<section id="sensibilidad-a-la-inicialización-y-reproducibilidad" class="level1" data-number="10">
+<h1 data-number="10"><span class="header-section-number">10</span> .Sensibilidad a la inicialización y reproducibilidad</h1>
+<p>K-Means puede producir resultados diferentes según los centroides iniciales. Por ello, se recomienda utilizar varias inicializaciones mediante <code>nstart</code>.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Ver código</summary>
+<div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>resultados_semillas <span class="ot">&lt;-</span> <span class="fu">map_dfr</span>(</span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="dv">10</span>, <span class="dv">20</span>, <span class="dv">30</span>, <span class="dv">40</span>, <span class="dv">50</span>),</span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>  <span class="cf">function</span>(semilla) {</span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>    <span class="fu">set.seed</span>(semilla)</span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-6"><a href="#cb49-6" aria-hidden="true" tabindex="-1"></a>    ajuste <span class="ot">&lt;-</span> <span class="fu">kmeans</span>(</span>
+<span id="cb49-7"><a href="#cb49-7" aria-hidden="true" tabindex="-1"></a>      datos_z,</span>
+<span id="cb49-8"><a href="#cb49-8" aria-hidden="true" tabindex="-1"></a>      <span class="at">centers =</span> <span class="dv">3</span>,</span>
+<span id="cb49-9"><a href="#cb49-9" aria-hidden="true" tabindex="-1"></a>      <span class="at">nstart =</span> <span class="dv">1</span>,</span>
+<span id="cb49-10"><a href="#cb49-10" aria-hidden="true" tabindex="-1"></a>      <span class="at">iter.max =</span> <span class="dv">100</span></span>
+<span id="cb49-11"><a href="#cb49-11" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb49-12"><a href="#cb49-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-13"><a href="#cb49-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">tibble</span>(</span>
+<span id="cb49-14"><a href="#cb49-14" aria-hidden="true" tabindex="-1"></a>      <span class="at">semilla =</span> semilla,</span>
+<span id="cb49-15"><a href="#cb49-15" aria-hidden="true" tabindex="-1"></a>      <span class="at">WSS =</span> ajuste<span class="sc">$</span>tot.withinss</span>
+<span id="cb49-16"><a href="#cb49-16" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb49-17"><a href="#cb49-17" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb49-18"><a href="#cb49-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb49-19"><a href="#cb49-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-20"><a href="#cb49-20" aria-hidden="true" tabindex="-1"></a>resultados_semillas</span></code><button title="Copiar al portapapeles" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 5 × 2
+  semilla   WSS
+    &lt;dbl&gt; &lt;dbl&gt;
+1      10  57.4
+2      20  57.4
+3      30  57.4
+4      40  57.4
+5      50  57.4</code></pre>
+</div>
+</div>
+<p>El argumento <code>nstart = 50</code> realiza múltiples inicializaciones y conserva la solución con menor WSS entre ellas. Registrar la semilla facilita reproducir el análisis.</p>
+</section>
+<section id="buenas-prácticas-y-limitaciones-en-la-gestión-pública" class="level1" data-number="11">
+<h1 data-number="11"><span class="header-section-number">11</span> .Buenas prácticas y limitaciones en la gestión pública</h1>
+<p>Antes de utilizar los resultados para orientar decisiones, se recomienda:</p>
+<ol type="1">
+<li>Verificar la calidad y actualidad de los indicadores.</li>
+<li>Justificar la selección de variables según el problema público.</li>
+<li>Revisar la influencia de valores atípicos.</li>
+<li>Estandarizar las variables cuando las escalas sean diferentes.</li>
+<li>Comparar diferentes valores de <span class="math inline">K</span>.</li>
+<li>Examinar tamaños, centroides y siluetas de cada grupo.</li>
+<li>Comprobar la estabilidad ante cambios de muestra y de inicialización.</li>
+<li>Contrastar los resultados con conocimiento territorial e institucional.</li>
+<li>Documentar el procedimiento para facilitar su auditoría.</li>
+<li>Evitar que la pertenencia a un conglomerado sea el único criterio para asignar beneficios, recursos o sanciones.</li>
+</ol>
+<p>Los conglomerados describen similitudes respecto de las variables utilizadas. No demuestran que una variable cause otra ni que todos los integrantes de un grupo tengan las mismas necesidades.</p>
+</section>
+<section id="actividades-para-el-estudiante" class="level1" data-number="12">
+<h1 data-number="12"><span class="header-section-number">12</span> .Actividades para el estudiante</h1>
+<section id="actividad-1." class="level2" data-number="12.1">
+<h2 data-number="12.1" class="anchored" data-anchor-id="actividad-1."><span class="header-section-number">12.1</span> .Actividad 1.</h2>
+<p><strong>Comprensión conceptual</strong></p>
+<p>Responda:</p>
+<ol type="1">
+<li>¿Qué es K-Means y cuál es su propósito?</li>
+<li>¿Qué representa el parámetro <span class="math inline">K</span>?</li>
+<li>¿Qué es un centroide?</li>
+<li>¿Cómo se calcula la distancia euclidiana?</li>
+<li>¿Qué representa la función objetivo WSS?</li>
+<li>¿Por qué se actualizan los centroides durante el algoritmo?</li>
+<li>¿Por qué se recomienda utilizar <code>nstart</code> con un valor mayor que uno?</li>
+<li>¿Qué limitaciones presenta K-Means?</li>
+<li>¿Por qué es importante evaluar los grupos después de obtenerlos?</li>
+</ol>
+</section>
+<section id="actividad-2." class="level2" data-number="12.2">
+<h2 data-number="12.2" class="anchored" data-anchor-id="actividad-2."><span class="header-section-number">12.2</span> .Actividad 2.</h2>
+<p><strong>Agrupamiento de municipios</strong></p>
+<p>Utilizando la base <code>datos</code> del ejemplo:</p>
+<ol type="1">
+<li>Seleccione cuatro o cinco indicadores.</li>
+<li>Estandarice las variables.</li>
+<li>Ejecute K-Means con <span class="math inline">K=2</span>, <span class="math inline">K=3</span>, <span class="math inline">K=4</span> y <span class="math inline">K=5</span>.</li>
+<li>Compare el WSS de cada solución.</li>
+<li>Calcule la silueta promedio.</li>
+<li>Compare los tamaños de los grupos.</li>
+<li>Construya una tabla de centroides en unidades originales.</li>
+<li>Seleccione una solución y justifique la decisión.</li>
+<li>Describa el perfil de cada conglomerado.</li>
+<li>Formule una recomendación de planeación territorial.</li>
+</ol>
+</section>
+<section id="actividad-3." class="level2" data-number="12.3">
+<h2 data-number="12.3" class="anchored" data-anchor-id="actividad-3."><span class="header-section-number">12.3</span> .Actividad 3.</h2>
+<p><strong>Agrupamiento de instituciones educativas</strong></p>
+<p>Una secretaría de educación desea identificar perfiles de instituciones educativas. Genere una base simulada de al menos 120 instituciones con las variables:</p>
+<table class="table">
+<thead>
+<tr class="header">
+<th>Variable</th>
+<th>Descripción</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>matricula</code></td>
+<td>Número de estudiantes matriculados</td>
+</tr>
+<tr class="even">
+<td><code>docentes</code></td>
+<td>Número de docentes</td>
+</tr>
+<tr class="odd">
+<td><code>desercion</code></td>
+<td>Tasa de deserción (%)</td>
+</tr>
+<tr class="even">
+<td><code>internet</code></td>
+<td>Cobertura de internet (%)</td>
+</tr>
+<tr class="odd">
+<td><code>saber</code></td>
+<td>Puntaje promedio en pruebas estandarizadas</td>
+</tr>
+<tr class="even">
+<td><code>inversion</code></td>
+<td>Inversión anual por estudiante, en miles de pesos</td>
+</tr>
+</tbody>
+</table>
+<p>Desarrolle:</p>
+<ol type="1">
+<li>Genere los datos con <code>set.seed()</code>.</li>
+<li>Explore las variables y revise datos faltantes.</li>
+<li>Identifique posibles valores atípicos.</li>
+<li>Estandarice los indicadores.</li>
+<li>Determine un número razonable de conglomerados.</li>
+<li>Ajuste el modelo K-Means.</li>
+<li>Evalúe los grupos mediante WSS y silueta.</li>
+<li>Interprete los centroides en las unidades originales.</li>
+<li>Proponga estrategias diferenciadas de apoyo educativo.</li>
+<li>Explique las limitaciones de la clasificación.</li>
+</ol>
+</section>
+<section id="actividad-4." class="level2" data-number="12.4">
+<h2 data-number="12.4" class="anchored" data-anchor-id="actividad-4."><span class="header-section-number">12.4</span> .Actividad 4.</h2>
+<p><strong>Análisis de sensibilidad</strong></p>
+<p>A partir de una base de datos de su elección:</p>
+<ol type="1">
+<li>Ejecute K-Means con varias semillas.</li>
+<li>Compare las soluciones obtenidas.</li>
+<li>Modifique el número de inicializaciones.</li>
+<li>Compare el WSS y los tamaños de los grupos.</li>
+<li>Analice si los perfiles se mantienen.</li>
+<li>Explique por qué la estabilidad es importante en una aplicación pública.</li>
+</ol>
+</section>
+<section id="actividad-5." class="level2" data-number="12.5">
+<h2 data-number="12.5" class="anchored" data-anchor-id="actividad-5."><span class="header-section-number">12.5</span> .Actividad 5.</h2>
+<p><strong>Reflexión aplicada</strong></p>
+<p>Una gobernación identifica tres grupos de municipios mediante K-Means. El grupo 1 presenta mayor pobreza promedio, el grupo 2 niveles intermedios y el grupo 3 mejores indicadores de cobertura.</p>
+<p>Responda:</p>
+<ol type="1">
+<li>¿Puede concluirse que todos los municipios del grupo 1 tienen las mismas necesidades?</li>
+<li>¿Sería adecuado asignar recursos exclusivamente según el grupo?</li>
+<li>¿Qué información adicional debería considerar la gobernación?</li>
+<li>¿Cómo se puede evitar que los grupos reproduzcan desigualdades en la asignación de recursos?</li>
+<li>¿Qué información debería publicarse para garantizar transparencia?</li>
+</ol>
+</section>
+</section>
+<section id="reto-de-aplicación" class="level1" data-number="13">
+<h1 data-number="13"><span class="header-section-number">13</span> .Reto de aplicación</h1>
+<p>Seleccione una problemática de gestión pública en la que sea útil identificar grupos de unidades similares. Puede trabajar con municipios, instituciones educativas, centros de salud, dependencias o puntos de atención ciudadana.</p>
+<p>El informe deberá incluir:</p>
+<ol type="1">
+<li>Planteamiento del problema.</li>
+<li>Objetivo del agrupamiento.</li>
+<li>Descripción de la unidad de análisis.</li>
+<li>Justificación de las variables seleccionadas.</li>
+<li>Preparación y estandarización de los datos.</li>
+<li>Explicación de la lógica de K-Means.</li>
+<li>Evaluación de diferentes valores de <span class="math inline">K</span>.</li>
+<li>Selección y justificación del modelo.</li>
+<li>Interpretación de centroides y perfiles.</li>
+<li>Evaluación de la calidad y estabilidad de los grupos.</li>
+<li>Recomendaciones para la administración pública.</li>
+<li>Limitaciones y consideraciones éticas.</li>
+</ol>
+</section>
+<section id="conclusiones" class="level1" data-number="14">
+<h1 data-number="14"><span class="header-section-number">14</span> .Conclusiones</h1>
+<p>K-Means es una técnica de aprendizaje no supervisado que permite construir conglomerados a partir de la similitud entre observaciones. Su lógica se basa en asignar cada unidad al centroide más cercano y actualizar los centroides hasta minimizar la variabilidad interna de los grupos.</p>
+<p>Su implementación en R mediante <code>kmeans()</code> es sencilla, pero la calidad de los resultados depende de la selección de variables, la escala de medición, el número de grupos, los valores atípicos y la inicialización. El método del codo, el coeficiente de silueta, los tamaños y la interpretación de los centroides ofrecen criterios complementarios para evaluar una solución.</p>
+<p>En la administración pública, K-Means puede apoyar la identificación de perfiles territoriales e institucionales y contribuir a una planeación más informada. No obstante, los resultados deben interpretarse con prudencia, validarse con información contextual y utilizarse de manera transparente y equitativa.</p>
+</section>
+<section id="referencias-y-recursos" class="level1" data-number="15">
+<h1 data-number="15"><span class="header-section-number">15</span> .Referencias y recursos</h1>
+<ul>
+<li>MacQueen, J. (1967). Some methods for classification and analysis of multivariate observations. <em>Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability</em>, 1, 281–297.</li>
+<li>Hartigan, J. A., &amp; Wong, M. A. (1979). Algorithm AS 136: A K-means clustering algorithm. <em>Journal of the Royal Statistical Society: Series C (Applied Statistics), 28</em>(1), 100–108.</li>
+<li>Kaufman, L., &amp; Rousseeuw, P. J. (1990). <em>Finding Groups in Data: An Introduction to Cluster Analysis</em>. Wiley.</li>
+<li>Documentación de <code>stats::kmeans()</code>: https://stat.ethz.ch/R-manual/R-devel/library/stats/html/kmeans.html</li>
+<li>Documentación de <code>factoextra</code>: https://cran.r-project.org/package=factoextra</li>
+<li>Documentación de <code>cluster</code>: https://cran.r-project.org/package=cluster</li>
+</ul>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+window.document.addEventListener("DOMContentLoaded", function (event) {
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+  }
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  }
+  toggleBodyColorPrimary();  
+  const icon = "";
+  const anchorJS = new window.AnchorJS();
+  anchorJS.options = {
+    placement: 'right',
+    icon: icon
+  };
+  anchorJS.add('.anchored');
+  const isCodeAnnotation = (el) => {
+    for (const clz of el.classList) {
+      if (clz.startsWith('code-annotation-')) {                     
+        return true;
+      }
+    }
+    return false;
+  }
+  const clipboard = new window.ClipboardJS('.code-copy-button', {
+    text: function(trigger) {
+      const codeEl = trigger.previousElementSibling.cloneNode(true);
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+  });
+  clipboard.on('success', function(e) {
+    // button target
+    const button = e.trigger;
+    // don't keep focus
+    button.blur();
+    // flash "checked"
+    button.classList.add('code-copy-button-checked');
+    var currentTitle = button.getAttribute("title");
+    button.setAttribute("title", "Copiado");
+    let tooltip;
+    if (window.bootstrap) {
+      button.setAttribute("data-bs-toggle", "tooltip");
+      button.setAttribute("data-bs-placement", "left");
+      button.setAttribute("data-bs-title", "Copiado");
+      tooltip = new bootstrap.Tooltip(button, 
+        { trigger: "manual", 
+          customClass: "code-copy-button-tooltip",
+          offset: [0, -8]});
+      tooltip.show();    
+    }
+    setTimeout(function() {
+      if (tooltip) {
+        tooltip.hide();
+        button.removeAttribute("data-bs-title");
+        button.removeAttribute("data-bs-toggle");
+        button.removeAttribute("data-bs-placement");
+      }
+      button.setAttribute("title", currentTitle);
+      button.classList.remove('code-copy-button-checked');
+    }, 1000);
+    // clear code selection
+    e.clearSelection();
+  });
+    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+    var mailtoRegex = new RegExp(/^mailto:/);
+      var filterRegex = new RegExp('/' + window.location.host + '/');
+    var isInternal = (href) => {
+        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+    }
+    // Inspect non-navigation links and adorn them if external
+ 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool)');
+    for (var i=0; i<links.length; i++) {
+      const link = links[i];
+      if (!isInternal(link.href)) {
+        // undo the damage that might have been done by quarto-nav.js in the case of
+        // links that we want to consider external
+        if (link.dataset.originalHref !== undefined) {
+          link.href = link.dataset.originalHref;
+        }
+          // target, if specified
+          link.setAttribute("target", "_blank");
+          if (link.getAttribute("rel") === null) {
+            link.setAttribute("rel", "noopener");
+          }
+      }
+    }
+  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+    const config = {
+      allowHTML: true,
+      maxWidth: 500,
+      delay: 100,
+      arrow: false,
+      appendTo: function(el) {
+          return el.parentElement;
+      },
+      interactive: true,
+      interactiveBorder: 10,
+      theme: 'quarto',
+      placement: 'bottom-start',
+    };
+    if (contentFn) {
+      config.content = contentFn;
+    }
+    if (onTriggerFn) {
+      config.onTrigger = onTriggerFn;
+    }
+    if (onUntriggerFn) {
+      config.onUntrigger = onUntriggerFn;
+    }
+    window.tippy(el, config); 
+  }
+  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+  for (var i=0; i<noterefs.length; i++) {
+    const ref = noterefs[i];
+    tippyHover(ref, function() {
+      // use id or data attribute instead here
+      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+      try { href = new URL(href).hash; } catch {}
+      const id = href.replace(/^#\/?/, "");
+      const note = window.document.getElementById(id);
+      if (note) {
+        return note.innerHTML;
+      } else {
+        return "";
+      }
+    });
+  }
+  const xrefs = window.document.querySelectorAll('a.quarto-xref');
+  const processXRef = (id, note) => {
+    // Strip column container classes
+    const stripColumnClz = (el) => {
+      el.classList.remove("page-full", "page-columns");
+      if (el.children) {
+        for (const child of el.children) {
+          stripColumnClz(child);
+        }
+      }
+    }
+    stripColumnClz(note)
+    if (id === null || id.startsWith('sec-')) {
+      // Special case sections, only their first couple elements
+      const container = document.createElement("div");
+      if (note.children && note.children.length > 2) {
+        container.appendChild(note.children[0].cloneNode(true));
+        for (let i = 1; i < note.children.length; i++) {
+          const child = note.children[i];
+          if (child.tagName === "P" && child.innerText === "") {
+            continue;
+          } else {
+            container.appendChild(child.cloneNode(true));
+            break;
+          }
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(container);
+        }
+        return container.innerHTML
+      } else {
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        return note.innerHTML;
+      }
+    } else {
+      // Remove any anchor links if they are present
+      const anchorLink = note.querySelector('a.anchorjs-link');
+      if (anchorLink) {
+        anchorLink.remove();
+      }
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(note);
+      }
+      // TODO in 1.5, we should make sure this works without a callout special case
+      if (note.classList.contains("callout")) {
+        return note.outerHTML;
+      } else {
+        return note.innerHTML;
+      }
+    }
+  }
+  for (var i=0; i<xrefs.length; i++) {
+    const xref = xrefs[i];
+    tippyHover(xref, undefined, function(instance) {
+      instance.disable();
+      let url = xref.getAttribute('href');
+      let hash = undefined; 
+      if (url.startsWith('#')) {
+        hash = url;
+      } else {
+        try { hash = new URL(url).hash; } catch {}
+      }
+      if (hash) {
+        const id = hash.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note !== null) {
+          try {
+            const html = processXRef(id, note.cloneNode(true));
+            instance.setContent(html);
+          } finally {
+            instance.enable();
+            instance.show();
+          }
+        } else {
+          // See if we can fetch this
+          fetch(url.split('#')[0])
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.getElementById(id);
+            if (note !== null) {
+              const html = processXRef(id, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      } else {
+        // See if we can fetch a full url (with no hash to target)
+        // This is a special case and we should probably do some content thinning / targeting
+        fetch(url)
+        .then(res => res.text())
+        .then(html => {
+          const parser = new DOMParser();
+          const htmlDoc = parser.parseFromString(html, "text/html");
+          const note = htmlDoc.querySelector('main.content');
+          if (note !== null) {
+            // This should only happen for chapter cross references
+            // (since there is no id in the URL)
+            // remove the first header
+            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+              note.children[0].remove();
+            }
+            const html = processXRef(null, note);
+            instance.setContent(html);
+          } 
+        }).finally(() => {
+          instance.enable();
+          instance.show();
+        });
+      }
+    }, function(instance) {
+    });
+  }
+      let selectedAnnoteEl;
+      const selectorForAnnotation = ( cell, annotation) => {
+        let cellAttr = 'data-code-cell="' + cell + '"';
+        let lineAttr = 'data-code-annotation="' +  annotation + '"';
+        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+        return selector;
+      }
+      const selectCodeLines = (annoteEl) => {
+        const doc = window.document;
+        const targetCell = annoteEl.getAttribute("data-target-cell");
+        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+        const lineIds = lines.map((line) => {
+          return targetCell + "-" + line;
+        })
+        let top = null;
+        let height = null;
+        let parent = null;
+        if (lineIds.length > 0) {
+            //compute the position of the single el (top and bottom and make a div)
+            const el = window.document.getElementById(lineIds[0]);
+            top = el.offsetTop;
+            height = el.offsetHeight;
+            parent = el.parentElement.parentElement;
+          if (lineIds.length > 1) {
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+            height = bottom - top;
+          }
+          if (top !== null && height !== null && parent !== null) {
+            // cook up a div (if necessary) and position it 
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            div.style.top = top - 2 + "px";
+            div.style.height = height + 4 + "px";
+            div.style.left = 0;
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            gutterDiv.style.top = top - 2 + "px";
+            gutterDiv.style.height = height + 4 + "px";
+          }
+          selectedAnnoteEl = annoteEl;
+        }
+      };
+      const unselectCodeLines = () => {
+        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+        elementsIds.forEach((elId) => {
+          const div = window.document.getElementById(elId);
+          if (div) {
+            div.remove();
+          }
+        });
+        selectedAnnoteEl = undefined;
+      };
+        // Handle positioning of the toggle
+    window.addEventListener(
+      "resize",
+      throttle(() => {
+        elRect = undefined;
+        if (selectedAnnoteEl) {
+          selectCodeLines(selectedAnnoteEl);
+        }
+      }, 10)
+    );
+    function throttle(fn, ms) {
+    let throttle = false;
+    let timer;
+      return (...args) => {
+        if(!throttle) { // first call gets through
+            fn.apply(this, args);
+            throttle = true;
+        } else { // all the others get throttled
+            if(timer) clearTimeout(timer); // cancel #2
+            timer = setTimeout(() => {
+              fn.apply(this, args);
+              timer = throttle = false;
+            }, ms);
+        }
+      };
+    }
+      // Attach click handler to the DT
+      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+      for (const annoteDlNode of annoteDls) {
+        annoteDlNode.addEventListener('click', (event) => {
+          const clickedEl = event.target;
+          if (clickedEl !== selectedAnnoteEl) {
+            unselectCodeLines();
+            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+            if (activeEl) {
+              activeEl.classList.remove('code-annotation-active');
+            }
+            selectCodeLines(clickedEl);
+            clickedEl.classList.add('code-annotation-active');
+          } else {
+            // Unselect the line
+            unselectCodeLines();
+            clickedEl.classList.remove('code-annotation-active');
+          }
+        });
+      }
+  const findCites = (el) => {
+    const parentEl = el.parentElement;
+    if (parentEl) {
+      const cites = parentEl.dataset.cites;
+      if (cites) {
+        return {
+          el,
+          cites: cites.split(' ')
+        };
+      } else {
+        return findCites(el.parentElement)
+      }
+    } else {
+      return undefined;
+    }
+  };
+  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+  for (var i=0; i<bibliorefs.length; i++) {
+    const ref = bibliorefs[i];
+    const citeInfo = findCites(ref);
+    if (citeInfo) {
+      tippyHover(citeInfo.el, function() {
+        var popup = window.document.createElement('div');
+        citeInfo.cites.forEach(function(cite) {
+          var citeDiv = window.document.createElement('div');
+          citeDiv.classList.add('hanging-indent');
+          citeDiv.classList.add('csl-entry');
+          var biblioDiv = window.document.getElementById('ref-' + cite);
+          if (biblioDiv) {
+            citeDiv.innerHTML = biblioDiv.innerHTML;
+          }
+          popup.appendChild(citeDiv);
+        });
+        return popup.innerHTML;
+      });
+    }
+  }
+});
+</script>
+</div> <!-- /content -->
+
+
+
+
+<script src="index_files/libs/quarto-html/zenscroll-min.js"></script>
+</body></html>
